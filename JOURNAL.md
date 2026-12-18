@@ -233,6 +233,10 @@ Removed the model/token/commit lines from the top of the five-question reply. Th
 
 The help text example still contained a full GitHub URL, which ASI:One unfurled into a big card. Help now says `Interview <paste a public GitHub repo URL>` with no URL, and error messages no longer include `https://github.com/...` examples. Raw URLs appear only in the opt-in `links` command. Commit `86a7b7f`; agent restarted.
 
+### No URLs in default replies
+
+ASI:One unfurls any URL (including is.gd short links) into a large card and the chat protocol has no flag to suppress it. Default five-question replies now contain no URLs at all: `path:line` citations only, with "Send links for clickable sources." The `links` command returns short is.gd links (or full GitHub URLs if shortening fails) on request. 101 tests pass; agent restarted.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
