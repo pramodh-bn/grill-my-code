@@ -107,3 +107,7 @@ Open `http://127.0.0.1:3000`, paste a public `https://github.com/owner/repo` URL
 
 The local API uses in-memory sessions and a loopback bind, so this is a **local integration**, not a production deployment recipe. A public deployment needs a persistent or stateless session strategy, separate backend hosting, abuse controls, and explicit approval before publishing or pushing a remote. There is no live public URL yet.
 
+## Fireworks Nexus (Ultra-fast Buildathon)
+
+The Fireworks Buildathon path uses Fireworks Nexus for the coding agent (`nexus codex on`, Nexus Auto) and can also use the Fireworks router at runtime: set `GRILL_MODEL_PROVIDER=fireworks` with `FIREWORKS_API_KEY`; the default router is `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` (verified live: five verified questions in 1.255s on `conversation-sparring`). See [NEXUS_SUBMISSION.md](NEXUS_SUBMISSION.md) for the 152-character description, Nexus proof steps, and the demo video script.
+
