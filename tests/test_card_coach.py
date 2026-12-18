@@ -56,6 +56,13 @@ class CardCoachTests(unittest.TestCase):
         reply = self.store.handle("s", "@grillmycode yes")
         self.assertIn("evicted user tries to grade", reply)
 
+    def test_repeated_unclear_answers_move_on_instead_of_looping(self):
+        self.store.start("s")
+        self.assertIn("Unclear answer", self.store.handle("s", "maybe"))
+        moved = self.store.handle("s", "hmm")
+        self.assertIn("Moving on.", moved)
+        self.assertIn("evicted user tries to grade", moved)
+
 
 if __name__ == '__main__':
     unittest.main()

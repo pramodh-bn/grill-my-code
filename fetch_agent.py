@@ -32,6 +32,7 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
     # The acknowledgement precedes network retrieval; ASI:One need not wait in silence.
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=message.msg_id))
     text = " ".join(item.text for item in message.content if isinstance(item, TextContent))
+    ctx.logger.info("chat message received: %r", text[:160])
     if not text.strip():
         reply = "Send one public GitHub repository URL to get five source-verified interview questions."
     else:

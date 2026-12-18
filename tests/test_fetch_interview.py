@@ -126,7 +126,9 @@ class FetchInterviewTests(unittest.TestCase):
     def test_strip_mentions_and_numbered_parser(self):
         for raw, expected in (('@grillmycode 1) 30', '1) 30'),
                               ('grillmycode: 2) 3', '2) 3'),
-                              ('1) 30 @grillmycode', '1) 30')):
+                              ('1) 30 @grillmycode', '1) 30'),
+                              ('@grillmycode\u200b: yes', 'yes'),
+                              ('@grillmycode: yes', 'yes')):
             with self.subTest(raw=raw):
                 self.assertEqual(strip_mentions(raw), expected)
         self.assertEqual(parse_numbered_answers('1) 30 2) 3', 5), {1: '30', 2: '3'})

@@ -21,9 +21,13 @@ MAX_LOCAL_BYTES = 25_000
 UNCERTAIN = re.compile(
     r"\b(?:maybe|perhaps|unsure|guess|guessing|either|dunno|don['’]?t know|do not know)\b"
     r"|\bnot\s+(?:sure|certain|exactly|really|quite|true|right)\b"
-    r"|\byes\s+or\s+no\b",
+    r"|\byes\s+or\s+no\b|\bno\s+(?:idea|clue)\b",
     re.I,
 )
+LEADING_NOISE = re.compile(r"^[\s\"'`“”‘’(\[{:;,.\-–—]+")
+YES_WORDS = ("yes", "yeah", "yep", "yup", "true", "correct", "right")
+NO_WORDS = ("no", "nope", "nah", "false", "incorrect", "wrong")
+AFFIRM_PHRASES = re.compile(r"\b(?:equality counts|counts as expired|counts as an expiry|it counts)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -121,10 +125,19 @@ def read_target(target: str) -> tuple[str, str, str]:
 
 def read_choice(answer: str) -> bool | None:
     """Take an explicit first word; free-text explanation remains ungraded."""
-    word = re.match(r"\s*(yes|no|true|false)\b", answer, re.I)
-    if not word or UNCERTAIN.search(answer):
+    text = re.sub(r"[\u200b\u200c\u200d\ufeff\u2060]", " ", answer)
+    text = LEADING_NOISE.sub("", text)
+    if not text or UNCERTAIN.search(text):
         return None
-    return word.group(1).lower() in ("yes", "true")
+    word = re.match(r"(yes|no|true|false|yeah|yep|yup|nope|nah|correct|incorrect|right|wrong)\b", text, re.I)
+    if word:
+        return word.group(1).lower() in YES_WORDS
+    if AFFIRM_PHRASES.search(text):
+        return True
+    match = re.search(r"\b(yes|no|true|false|yeah|yep|yup|nope|nah)\b", " ".join(text.split()[:6]), re.I)
+    if match:
+        return match.group(1).lower() in YES_WORDS
+    return None
 
 
 def run_demo(target: str, *, input_fn=input, output_fn=print) -> dict:

@@ -105,6 +105,15 @@ class BehaviorDemoTests(unittest.TestCase):
             with self.subTest(answer=answer):
                 self.assertIs(read_choice(answer), expected)
 
+    def test_equality_phrase_and_short_words_are_classified(self):
+        for answer, expected in (('Equality counts. The session expires before grading starts.', True),
+                                 ('yeah', True),
+                                 ('nope', False),
+                                 ('no idea', None),
+                                 ('hmm', None)):
+            with self.subTest(answer=answer):
+                self.assertIs(read_choice(answer), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

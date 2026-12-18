@@ -118,6 +118,7 @@ class CoachSession:
     initial_status: str = "unanswered"
     retry_status: str = "not asked"
     fresh_status: str = "not asked"
+    unclear_attempts: int = 0
     updated: float = field(default_factory=time.monotonic)
 
 
@@ -249,6 +250,7 @@ class CoachStore:
             if choice is None:
                 session.initial_status = "unclear"
                 session.stage = "retry_unclear"
+                session.unclear_attempts = 1
                 return with_reply_hint(self._phrase_move(session, "retry_unclear", message)[0])
             if choice is False:
                 session.initial_status = "initially correct"
@@ -260,6 +262,11 @@ class CoachStore:
             return reply + self._auto_sandbox()
         if session.stage == "retry_unclear":
             if choice is None:
+                session.unclear_attempts += 1
+                if session.unclear_attempts >= 2:
+                    session.initial_status = "not yet corrected"
+                    session.stage = "fresh_case"
+                    return "Moving on. " + with_reply_hint(self._phrase_move(session, "fresh_case", message)[0])
                 return with_reply_hint(self._phrase_move(session, "retry_unclear", message)[0])
             if choice is False:
                 session.initial_status = "clarified after an unclear answer"

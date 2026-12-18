@@ -148,6 +148,14 @@ class CoachTests(unittest.TestCase):
         )
         self.assertEqual(collapse_repeated_question('First? Second?'), 'First? Second?')
 
+    def test_repeated_unclear_answers_move_on_instead_of_looping(self):
+        self.store.start('sender-a')
+        first = self.store.handle('sender-a', 'maybe')
+        self.assertIn('Answer yes or no', first)
+        second = self.store.handle('sender-a', 'hmm')
+        self.assertIn('Moving on.', second)
+        self.assertIn('its ID is missing', second)
+
 
 if __name__ == '__main__':
     unittest.main()

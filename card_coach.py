@@ -34,6 +34,7 @@ class CardSession:
     initial_status: str = "unanswered"
     retry_status: str = "not asked"
     transfer_status: str = "not asked"
+    unclear_attempts: int = 0
     updated: float = field(default_factory=time.monotonic)
 
 
@@ -99,6 +100,7 @@ class CardCoachStore:
             if choice is None:
                 session.initial_status = "unclear"
                 session.stage = "retry"
+                session.unclear_attempts = 1
                 return f"Unclear answer. Answer yes or no: {branch.retry.prompt}\nEvidence: {branch.retry.evidence}"
             if choice == branch.predict.expected:
                 session.initial_status = "initially correct"
@@ -109,6 +111,12 @@ class CardCoachStore:
             return f"{branch.predict.hint}\nEvidence: {branch.retry.evidence}"
         if session.stage == "retry":
             if choice is None:
+                session.unclear_attempts += 1
+                if session.unclear_attempts >= 2:
+                    session.retry_status = "unclear"
+                    session.initial_status = "not yet corrected"
+                    session.stage = "transfer"
+                    return "Moving on. " + self._transfer_prompt(branch)
                 return f"Still unclear. Answer yes or no: {branch.retry.prompt}\nEvidence: {branch.retry.evidence}"
             if choice == branch.retry.expected:
                 session.retry_status = "correct"

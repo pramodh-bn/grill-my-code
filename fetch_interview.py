@@ -33,9 +33,10 @@ ANSWER_MARK = re.compile(r"(?:^|\s)([1-9])\s*[\).:\-]\s+")
 
 def strip_mentions(text: str) -> str:
     """ASI:One includes the @handle mention in the message text; remove it."""
+    text = re.sub(r"[\u200b\u200c\u200d\ufeff\u00a0\u2060]", " ", text)
     text = MENTION.sub(" ", text)
     text = LEADING_HANDLE.sub("", text)
-    return text.strip()
+    return text.strip().lstrip(":;,.-–— ").strip()
 
 
 def parse_numbered_answers(message: str, count: int) -> dict[int, str]:
