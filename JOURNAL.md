@@ -196,3 +196,5 @@ Merry Shipmas recorded version 2 at Fri 18 Dec, 09:20 ET, linked to the plucky-k
 ### v2 regression fix
 
 A live test on `conversation-sparring` failed with "Only 1 verified candidate facts found; need five." The per-package cap of three treated every `app/*.py` file as one package, so only four files were scanned. `select_files` now treats the cap as a preference and fills leftover slots from the remaining ranked files when a repository has fewer packages than slots. `MAX_FILES` was raised to 32 so scoped runs such as `codex-rs/core` still reach five candidates after fixture files are demoted. Verified: `conversation-sparring` returns five questions in 4.946s; `openai/codex` has 8 candidates, scoped core 6. All 88 tests pass; agent restarted.
+
+Merry Shipmas recorded version 3 at Fri 18 Dec, 10:24 ET with the regression fix.
