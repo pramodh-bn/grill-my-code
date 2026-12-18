@@ -16,6 +16,7 @@ interface InterviewScreenProps {
   isDemo: boolean
   isGrading: boolean
   gradeError: InterviewApiError | null
+  onBackToSetup: () => void
   onAnswerChange: (questionId: string, text: string) => void
   onSubmit: () => void
 }
@@ -26,6 +27,7 @@ export function InterviewScreen({
   isDemo,
   isGrading,
   gradeError,
+  onBackToSetup,
   onAnswerChange,
   onSubmit,
 }: InterviewScreenProps) {
@@ -165,8 +167,13 @@ export function InterviewScreen({
       {gradeError && <ErrorPanel error={gradeError} onRetry={onSubmit} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-        <Button variant="outline" size="lg" onClick={() => setIndex((i) => i - 1)} disabled={index === 0 || isGrading}>
-          Back
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => (index === 0 ? onBackToSetup() : setIndex((i) => i - 1))}
+          disabled={isGrading}
+        >
+          {index === 0 ? 'Back to setup' : 'Back'}
         </Button>
         <div className="flex flex-wrap items-center gap-3">
           {isLast && unanswered > 0 && (

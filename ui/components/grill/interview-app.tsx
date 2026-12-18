@@ -160,6 +160,7 @@ export function InterviewApp() {
             isDemo={USE_DEMO_DATA}
             isGrading={isGrading}
             gradeError={gradeError}
+            onBackToSetup={goHome}
             onAnswerChange={(id, text) => setAnswers((prev) => ({ ...prev, [id]: text }))}
             onSubmit={() => handleSubmit(phase.session)}
           />
