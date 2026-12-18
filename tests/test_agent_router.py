@@ -63,7 +63,7 @@ class AgentRouterTests(unittest.TestCase):
 
     def test_url_routes_to_five_question_interview_and_grades(self):
         reply = self.router.handle('sender-a', f'Interview {URL}')
-        self.assertIn('Five source-verified questions', reply)
+        self.assertIn('5 questions on example/repo.', reply)
         self.assertIn('Nebius Token Factory served/model', reply)
         graded = self.router.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', graded)
@@ -72,7 +72,7 @@ class AgentRouterTests(unittest.TestCase):
     def test_switching_between_coach_and_interview_clears_the_other_session(self):
         self.router.handle('sender-a', 'coach')
         interview = self.router.handle('sender-a', URL)
-        self.assertIn('Five source-verified questions', interview)
+        self.assertIn('5 questions on example/repo.', interview)
         self.assertFalse(self.router.coach.has_session('sender-a'))
         coach = self.router.handle('sender-a', 'coach')
         self.assertIn('Does grading begin?', coach)

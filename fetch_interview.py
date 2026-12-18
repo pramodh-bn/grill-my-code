@@ -30,6 +30,7 @@ START_HINT = (
 )
 SANDBOX_COMMANDS = {"sandbox", "run sandbox", "run in sandbox", "run tests", "run the tests", "test", "run check"}
 LINKS_COMMANDS = {"links", "sources", "citations", "source links"}
+PROOF_COMMANDS = {"proof", "about", "details", "model"}
 SHORTENER = "https://is.gd/create.php?format=simple&url="
 _short_cache: dict[str, str] = {}
 
@@ -83,6 +84,8 @@ class Session:
     sources: dict[str, str]
     questions: list[Question]
     prefix: str = ""
+    model_run: dict = field(default_factory=dict)
+    stats: dict = field(default_factory=dict)
     updated: float = field(default_factory=time.monotonic)
 
 
@@ -116,6 +119,8 @@ class InterviewStore:
                 )
             if clean.lower().strip(" .!") in LINKS_COMMANDS:
                 return self._links(session)
+            if clean.lower().strip(" .!") in PROOF_COMMANDS:
+                return self._proof(session)
             return self._grade(sender, session, clean)
 
     def has_session(self, sender: str) -> bool:
@@ -138,6 +143,7 @@ class InterviewStore:
     def _start(self, sender: str, url: str) -> str:
         result, sources = self._run(url)
         owner, repo, prefix = parse_repo_scope(url)
+        model_run = result.get("model_run") or {}
         questions: list[Question] = []
         for item in result["questions"]:
             source_line = sources[item["path"]].splitlines()[item["line"] - 1]
@@ -145,36 +151,47 @@ class InterviewStore:
             questions.append(Question(item["question"], fact, item["citation"]))
         self._sessions[sender] = Session(
             url=url, owner=owner, repo=repo, commit=result["commit"], sources=sources, questions=questions,
-            prefix=prefix,
+            prefix=prefix, model_run=model_run,
+            stats={"files_scanned": result.get("files_scanned"), "candidates": result.get("candidates"),
+                   "partial_scan": result.get("partial_scan"), "seconds": result.get("seconds", {})},
         )
-        model_run = result.get("model_run") or {}
-        if model_run:
-            model_line = (
-                f"Model: {model_run.get('provider', 'Nebius')} {model_run.get('model', result.get('model'))} "
-                f"({model_run.get('latencyMs', 0) / 1000:.2f}s, "
-                f"{model_run.get('completionTokens', '?')} completion tokens)."
-            )
-        else:
-            model_line = f"Model: {result.get('model', 'unknown')}."
         scope = f"{owner}/{repo}" + (f"/{prefix}" if prefix else "")
-        lines = [
-            f"Grill Me on My Code checked {scope} at commit {result['commit'][:7]}.",
-            f"{model_line} Five source-verified questions in {result['seconds']['total']:.2f}s.",
-            "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\". Each Evidence line has a short link to the highlighted line. "
-            "Send \"links\" for full GitHub links, or \"sandbox\" for a Luxor Sandbox check.",
-        ]
+        lines = [f"5 questions on {scope}."]
         with ThreadPoolExecutor(max_workers=5) as pool:
             shorts = list(pool.map(self._shorten, [item["citation"] for item in result["questions"]]))
         for index, (item, short) in enumerate(zip(result["questions"], shorts), start=1):
             link = f" — {short}" if short else ""
-            lines.append(f"{index}. {item['question']}\n   Evidence: {item['path']}:{item['line']}{link}")
-        return "\n\n".join(lines[:3]) + "\n\n" + "\n".join(lines[3:])
+            lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}{link}")
+        footer = "Reply like \"1) 30 seconds 2) ...\". Commands: links · sandbox · proof."
+        meta = ""
+        if model_run:
+            meta = (f"\n\n{model_run.get('provider', '')} {model_run.get('model', result.get('model'))} · "
+                    f"{model_run.get('latencyMs', 0) / 1000:.2f}s · commit {result['commit'][:7]}")
+        elif result.get("model"):
+            meta = f"\n\n{result['model']} · commit {result['commit'][:7]}"
+        return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer + meta
 
     def _links(self, session: Session) -> str:
         lines = [f"Source links at commit {session.commit[:7]}:"]
         for index, question in enumerate(session.questions, start=1):
             lines.append(f"{index}. {question.fact.path}:{question.fact.line}\n{question.url}")
         return "\n\n".join(lines)
+
+    def _proof(self, session: Session) -> str:
+        lines = [f"Proof for {session.owner}/{session.repo}"]
+        model_run = session.model_run
+        if model_run:
+            lines.append(f"Model: {model_run.get('provider', '')} {model_run.get('model', '')}".strip())
+            latency = model_run.get("latencyMs", 0) / 1000
+            style = f" · {model_run['apiStyle']}" if model_run.get("apiStyle") else ""
+            lines.append(f"Latency: {latency:.2f}s · {model_run.get('completionTokens', '?')} completion tokens{style}")
+        lines.append(f"Commit: {session.commit}")
+        stats = session.stats
+        if stats:
+            total = stats.get("seconds", {}).get("total", "?")
+            lines.append(f"Scan: {stats.get('files_scanned', '?')} files · {stats.get('candidates', '?')} "
+                         f"candidates · {total}s total")
+        return "\n".join(lines)
 
     def _grade(self, sender: str, session: Session, message: str) -> str:
         numbered = parse_numbered_answers(message, len(session.questions))
@@ -192,15 +209,13 @@ class InterviewStore:
         if pinned_commit != session.commit:
             raise GateError("Pinned commit changed; cannot score.")
         graded = score_answers(session.questions, answers, latest_sources)
-        lines = [
-            f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%}) "
-            f"for {session.owner}/{session.repo} at {session.commit[:7]}."
-        ]
+        lines = [f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%}) · {session.owner}/{session.repo}"]
         for index, (question, detail) in enumerate(zip(session.questions, graded["details"]), start=1):
-            state = "surfaced" if detail["surfaced"] else "missing"
-            lines.append(f"{index}. {state}: expected {question.fact.value} — {question.fact.path}:{question.fact.line}")
+            if detail["surfaced"]:
+                lines.append(f"{index}. ✓ {question.fact.value} — {question.fact.path}:{question.fact.line}")
+            else:
+                lines.append(f"{index}. ✗ expected {question.fact.value} — {question.fact.path}:{question.fact.line}")
         lines.append(
-            "Grading checks literal values on pinned source lines; free-text reasoning is not graded. "
-            "Send another public GitHub repository URL to start a new interview."
+            "Send another public repo URL to start again, or \"proof\" for model and commit details."
         )
         return lines[0] + "\n\n" + "\n".join(lines[1:-1]) + "\n\n" + lines[-1]

@@ -43,15 +43,24 @@ class FetchInterviewTests(unittest.TestCase):
 
     def test_start_returns_five_questions_with_nebius_proof(self):
         reply = self.store.handle('sender-a', f'Interview {URL}')
-        self.assertIn('Five source-verified questions', reply)
+        self.assertIn('5 questions on example/repo.', reply)
         self.assertIn('Nebius Token Factory served/model', reply)
-        self.assertIn('(1.20s, 42 completion tokens)', reply)
+        self.assertIn('1.20s', reply)
+        self.assertNotIn('completion tokens', reply)
         for index, item in enumerate(ITEMS, start=1):
             self.assertIn(f'{index}. {item["question"]}', reply)
             self.assertIn(f'{item["path"]}:{item["line"]}', reply)
             self.assertNotIn(item['citation'], reply)
             self.assertIn('https://is.gd/test', reply)
         self.assertIn('sandbox', reply)
+
+    def test_proof_command_shows_model_tokens_commit_and_scan(self):
+        self.store.handle('sender-a', URL)
+        reply = self.store.handle('sender-a', 'proof')
+        self.assertIn('Model: Nebius Token Factory served/model', reply)
+        self.assertIn('Latency: 1.20s · 42 completion tokens', reply)
+        self.assertIn('Commit: ' + COMMIT, reply)
+        self.assertIn('Scan:', reply)
 
     def test_links_command_returns_clickable_citations_on_request(self):
         self.store.handle('sender-a', URL)
@@ -64,14 +73,14 @@ class FetchInterviewTests(unittest.TestCase):
         self.store.handle('sender-a', URL)
         reply = self.store.handle('sender-a', '@grillmycode 1) 30 seconds 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', reply)
-        self.assertIn('1. surfaced: expected 30', reply)
+        self.assertIn('1. ✓ 30 — config.py:1', reply)
         self.assertEqual(self.fetches, [('example', 'repo', COMMIT, '')])
         self.assertEqual(self.store.handle('sender-a', '1) 30'), START_HINT)
 
     def test_scoped_subdirectory_url_keeps_prefix_for_grading(self):
         scoped = 'https://github.com/example/repo/tree/main/sub'
         reply = self.store.handle('sender-a', f'Interview {scoped}')
-        self.assertIn('Five source-verified questions', reply)
+        self.assertIn('5 questions on example/repo/sub.', reply)
         self.assertIn('Score: 5/5', self.store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25'))
         self.assertEqual(self.fetches, [('example', 'repo', COMMIT, 'sub')])
 
@@ -79,8 +88,8 @@ class FetchInterviewTests(unittest.TestCase):
         self.store.handle('sender-a', URL)
         reply = self.store.handle('sender-a', '1) 30 seconds\n3) 2')
         self.assertIn('Score: 2/5 (40%)', reply)
-        self.assertIn('2. missing: expected 3', reply)
-        self.assertIn('4. missing: expected 10', reply)
+        self.assertIn('2. ✗ expected 3', reply)
+        self.assertIn('4. ✗ expected 10', reply)
 
     def test_unnumbered_reply_asks_for_numbers_and_keeps_session(self):
         self.store.handle('sender-a', URL)
@@ -118,7 +127,7 @@ class FetchInterviewTests(unittest.TestCase):
         self.store.handle('sender-a', URL)
         self.assertEqual(self.store.handle('sender-b', '1) 30'), START_HINT)
         restarted = self.store.handle('sender-a', 'Try https://github.com/example/repo')
-        self.assertIn('Five source-verified questions', restarted)
+        self.assertIn('5 questions on example/repo.', restarted)
 
     def test_failed_run_raises_without_creating_session(self):
         def boom(url):
