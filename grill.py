@@ -39,7 +39,7 @@ CONFIG_HINTS = (
     "server", "client", "session", "auth", "graph",
 )
 MAX_PER_PACKAGE = 3
-MAX_FILES = 24
+MAX_FILES = 32
 MAX_FILE_BYTES = 25_000
 MAX_CANDIDATES = 40
 NEBIUS_PROMPT_CANDIDATES = 12
@@ -179,18 +179,26 @@ def package_root(path: str) -> str:
 
 def select_files(files: list[dict], limit: int = MAX_FILES, diversify: bool = True) -> list[dict]:
     """Pick the highest-ranked files while spreading across packages or crates."""
+    ranked = sorted(files, key=file_priority)
     if not diversify:
-        return sorted(files, key=file_priority)[:limit]
+        return ranked[:limit]
     picked: list[dict] = []
     counts: dict[str, int] = {}
-    for item in sorted(files, key=file_priority):
+    leftover: list[dict] = []
+    for item in ranked:
         root = package_root(item["path"])
         if counts.get(root, 0) >= MAX_PER_PACKAGE:
+            leftover.append(item)
             continue
         picked.append(item)
         counts[root] = counts.get(root, 0) + 1
         if len(picked) == limit:
+            return picked
+    # Small or single-package repositories have fewer roots than slots; fill from the rest.
+    for item in leftover:
+        if len(picked) == limit:
             break
+        picked.append(item)
     return picked
 
 

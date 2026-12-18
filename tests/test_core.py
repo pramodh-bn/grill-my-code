@@ -322,6 +322,11 @@ class RepoSelectionTests(unittest.TestCase):
         self.assertNotIn("codex-rs/beta/src/config_fixture.rs", picked)
         self.assertNotIn("scripts/tool.py", picked)
 
+    def test_single_package_repo_fills_all_slots(self):
+        files = [{"path": f"app/module_{i}.py", "type": "blob", "size": 100} for i in range(6)]
+        picked = select_files(files, limit=5)
+        self.assertEqual(len(picked), 5)
+
     def test_c_style_comment_stripping(self):
         source = (
             "// whole line comment timeout = 5\n"
