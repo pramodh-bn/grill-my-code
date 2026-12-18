@@ -214,3 +214,7 @@ Feedback that the coach felt stuck in a loop. Two causes: answers without a lead
 ### Markdown formatting
 
 ASI:One follows markdown rules where single newlines collapse into spaces, so earlier replies rendered as a wall of text. Replies now use markdown: blank lines between blocks, bold labels, numbered question lists, code spans, and fenced output blocks for Luxor results. Commit `9145125`; agent restarted.
+
+### Nebius incomplete responses
+
+A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
