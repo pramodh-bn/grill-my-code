@@ -31,6 +31,7 @@ START_HINT = (
 )
 SANDBOX_COMMANDS = {"sandbox", "run sandbox", "run in sandbox", "run tests", "run the tests", "test", "run check"}
 LINKS_COMMANDS = {"links", "sources", "citations", "source links"}
+CODE_COMMANDS = {"code", "snippet", "snippets", "show code"}
 PROOF_COMMANDS = {"proof", "about", "details", "model"}
 SHORTENER = "https://is.gd/create.php?format=simple&url="
 _short_cache: dict[str, str] = {}
@@ -85,7 +86,7 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
     })
     children.append({
         "type": "text", "style": "muted",
-        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\". In chat, type links, sandbox, or proof.",
+        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\". In chat, type code, links, sandbox, or proof.",
     })
     payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
     return _card_metadata("custom", payload, card_id)
@@ -101,6 +102,8 @@ def result_card(scope: str, rows: list[dict], card_id: str) -> dict:
             "type": "text", "style": "muted",
             "value": f"Expected {row['value']} · {row['path']}:{row['line']}",
         })
+        if row.get("code"):
+            children.append({"type": "text", "style": "muted", "value": row["code"]})
     children.append({"type": "divider"})
     children.append({
         "type": "text", "style": "muted",
@@ -185,6 +188,8 @@ class InterviewStore:
                 )
             if clean.lower().strip(" .!") in LINKS_COMMANDS:
                 return self._links(session)
+            if clean.lower().strip(" .!") in CODE_COMMANDS:
+                return self._code(session)
             if clean.lower().strip(" .!") in PROOF_COMMANDS:
                 return self._proof(session)
             return self._grade(sender, session, clean)
@@ -241,6 +246,15 @@ class InterviewStore:
             lines.append(f"{index}. {question.fact.path}:{question.fact.line}\n{short or question.url}")
         return "\n\n".join(lines)
 
+    def _code(self, session: Session) -> str:
+        lines = [f"Cited lines at commit {session.commit[:7]}:"]
+        for index, question in enumerate(session.questions, start=1):
+            path, number = question.fact.path, question.fact.line
+            source_lines = session.sources.get(path, "").splitlines()
+            snippet = source_lines[number - 1].strip() if 0 < number <= len(source_lines) else ""
+            lines.append(f"{index}. {path}:{number}\n   {snippet}")
+        return "\n".join(lines)
+
     def _proof(self, session: Session) -> str:
         lines = [f"Proof for {session.owner}/{session.repo}"]
         model_run = session.model_run
@@ -276,7 +290,10 @@ class InterviewStore:
         if self._cards:
             rows = [
                 {"question": question.text, "value": question.fact.value, "path": question.fact.path,
-                 "line": question.fact.line, "surfaced": detail["surfaced"]}
+                 "line": question.fact.line, "surfaced": detail["surfaced"],
+                 "code": (session.sources.get(question.fact.path, "").splitlines()[question.fact.line - 1].strip()
+                          if 0 < question.fact.line <= len(session.sources.get(question.fact.path, "").splitlines())
+                          else "")}
                 for question, detail in zip(session.questions, graded["details"])
             ]
             scope = f"{session.owner}/{session.repo}" + (f"/{session.prefix}" if session.prefix else "")

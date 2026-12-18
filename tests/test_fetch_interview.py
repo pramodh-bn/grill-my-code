@@ -74,6 +74,14 @@ class FetchInterviewTests(unittest.TestCase):
             self.assertIn(f'{item["path"]}:{item["line"]}', reply)
             self.assertIn('https://is.gd/test', reply)
 
+    def test_code_command_returns_cited_source_lines_without_urls(self):
+        self.store.handle('sender-a', URL)
+        reply = self.store.handle('sender-a', 'code')
+        self.assertIn('Cited lines at commit aaaaaaa:', reply)
+        self.assertIn('1. config.py:1', reply)
+        self.assertIn('TIMEOUT = 30', reply)
+        self.assertNotIn('http', reply)
+
     def test_card_reply_builds_custom_card_with_questions_and_buttons(self):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
@@ -113,6 +121,7 @@ class FetchInterviewTests(unittest.TestCase):
         values = [child.get('value', '') for child in root['children']]
         self.assertIn('1. ✓ Question 1?', values)
         self.assertIn('Expected 30 · config.py:1', values)
+        self.assertIn('TIMEOUT = 30', values)
 
     def test_numbered_answers_are_graded_after_pinned_recheck(self):
         self.store.handle('sender-a', URL)
