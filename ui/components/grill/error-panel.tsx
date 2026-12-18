@@ -23,8 +23,8 @@ const COPY: Record<InterviewErrorCode, { title: string; guidance: string; retrya
     retryable: false,
   },
   provider_failure: {
-    title: 'Question provider failed',
-    guidance: 'Facts were found, but the service that words questions did not respond. Retrying usually works.',
+    title: 'Provider busy — retry',
+    guidance: 'The question provider was temporarily overloaded. Press Retry now; no score was issued.',
     retryable: true,
   },
   session_expired: {
@@ -55,7 +55,7 @@ export function ErrorPanel({ error, onRetry }: { error: InterviewApiError; onRet
       {copy.retryable && onRetry && (
         <div>
           <Button variant="outline" onClick={onRetry}>
-            Retry
+            Retry now
           </Button>
         </div>
       )}
