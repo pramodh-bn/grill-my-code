@@ -17,6 +17,7 @@ components/grill/
   setup-screen.tsx                  hero, form, side panel (how-it-works / progress / error)
     repo-url-field.tsx              https://github.com/owner/repo input + inline validation
     lens-picker.tsx                 five live lens cards
+    provider-picker.tsx             Shipmas/Nebius and Nexus/Fireworks selector
     generation-progress.tsx         fetch / scan / select / verify steps, aria-live
     error-panel.tsx                 one panel per InterviewErrorCode, retry where useful
   interview-screen.tsx              one question at a time, 1/5 bar, Back/Next/Submit
@@ -28,6 +29,7 @@ lib/interview/
   adapter.ts                        startInterview / gradeInterview — the ONLY data entry point
   github.ts                         URL parsing/validation, permalink builder
   lenses.ts                         lens copy + `matchesCli` flag
+  providers.ts                      provider copy for demo profiles
 ```
 
 ## Connecting the two backend operations
@@ -36,10 +38,10 @@ Both calls live in `lib/interview/adapter.ts` and `server.py` implements them lo
 
 ### `POST /api/interviews`
 
-Request: `StartInterviewRequest` — `{ repoUrl, lens, questionCount: 5 }`
+Request: `StartInterviewRequest` — `{ repoUrl, lens, provider, questionCount: 5 }`
 
 Response: `StartInterviewResponse` —
-`{ sessionId, commit, elapsedSeconds, partialScan, questions: [{ id, text, citation, path, line, kind? }] }`
+`{ sessionId, commit, elapsedSeconds, provider, partialScan, questions: [{ id, text, citation, path, line, kind? }] }`
 
 - Must **not** include fact values or scoring keys.
 - `lens` is live for `general`, `backend`, `frontend`, `security`, and
@@ -47,6 +49,7 @@ Response: `StartInterviewResponse` —
   fewer than five verified lens facts, return `insufficient_facts` rather than
   silently falling back to general.
 - `kind: "reflection"` is optional, ungraded, and only used for Design defense.
+- `provider` is `nebius` or `fireworks`; the UI presents them as Shipmas and Nexus demo profiles.
 - Live generation is one request. The UI displays an elapsed timer and spinner;
   per-stage progress requires a future event stream. The CLI reports stage timings.
 

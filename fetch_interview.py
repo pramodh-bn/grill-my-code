@@ -21,7 +21,8 @@ from uuid import uuid4
 import luxor_sandbox
 from fetch_job import PUBLIC_REPO, repository_from_message
 from grill import (
-    Fact, GateError, Question, fetch_sources, parse_repo_scope, run_with_evidence, score_answers,
+    Fact, GateError, LENS_IDS, PROVIDER_LABELS, Question, fetch_sources, normalize_provider,
+    parse_repo_scope, run_with_evidence, score_answers,
 )
 
 SESSION_TTL_SECONDS = 3600
@@ -35,6 +36,34 @@ CODE_COMMANDS = {"code", "snippet", "snippets", "show code"}
 PROOF_COMMANDS = {"proof", "about", "details", "model"}
 SHORTENER = "https://is.gd/create.php?format=simple&url="
 _short_cache: dict[str, str] = {}
+LENS_WORDS = {
+    "general": "general",
+    "backend": "backend",
+    "frontend": "frontend",
+    "security": "security",
+    "design": "system-design",
+    "system-design": "system-design",
+}
+PROVIDER_WORDS = {
+    "nebius": "nebius",
+    "fireworks": "fireworks",
+    "shipmas": "nebius",
+    "nexus": "fireworks",
+}
+
+
+def interview_request_from_message(message: str) -> tuple[str, str, str | None]:
+    """Extract one repository URL plus optional lens and provider prefixes."""
+    clean = strip_mentions(message)
+    match = PUBLIC_REPO.search(clean)
+    if match is None:
+        raise GateError("Send one public GitHub repository URL to get five source-verified interview questions.")
+    url = repository_from_message(clean)
+    prefix = clean[:match.start()].lower()
+    words = re.findall(r"[a-z-]+", prefix)
+    lens = next((LENS_WORDS[word] for word in reversed(words) if word in LENS_WORDS), "general")
+    provider = next((PROVIDER_WORDS[word] for word in reversed(words) if word in PROVIDER_WORDS), None)
+    return url, lens, provider
 
 
 def shorten(url: str) -> str:
@@ -153,6 +182,8 @@ class Session:
     prefix: str = ""
     model_run: dict = field(default_factory=dict)
     stats: dict = field(default_factory=dict)
+    lens: str = "general"
+    provider: str = "nebius"
     updated: float = field(default_factory=time.monotonic)
 
 
@@ -161,7 +192,7 @@ class InterviewStore:
 
     def __init__(self, *, ttl_seconds: float = SESSION_TTL_SECONDS, max_sessions: int = MAX_SESSIONS,
                  run_fn=run_with_evidence, fetch_fn=fetch_sources, sandbox_fn=None, shorten_fn=shorten,
-                 cards: bool = True):
+                 cards: bool = True, default_provider: str | None = None):
         self._ttl = ttl_seconds
         self._max = max_sessions
         self._run = run_fn
@@ -169,15 +200,31 @@ class InterviewStore:
         self._sandbox = sandbox_fn or luxor_sandbox.run_pinned_check
         self._shorten = shorten_fn
         self._cards = cards
+        self._default_provider = normalize_provider(default_provider)
+        self._providers: dict[str, str] = {}
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
+
+    def set_provider(self, sender: str, provider: str | None) -> str:
+        provider = normalize_provider(provider)
+        with self._lock:
+            self._providers[sender] = provider
+        return provider
+
+    def provider_for(self, sender: str) -> str:
+        with self._lock:
+            return self._providers.get(sender, self._default_provider)
 
     def handle(self, sender: str, message: str) -> str:
         with self._lock:
             self._prune()
             clean = strip_mentions(message)
             if PUBLIC_REPO.search(clean):
-                return self._start(sender, repository_from_message(clean))
+                url, lens, provider = interview_request_from_message(message)
+                if provider is not None:
+                    self._providers[sender] = provider
+                provider = self._providers.get(sender, self._default_provider)
+                return self._start(sender, url, lens, provider)
             session = self._sessions.get(sender)
             if session is None:
                 return START_HINT
@@ -211,23 +258,29 @@ class InterviewStore:
             oldest = min(self._sessions, key=lambda k: self._sessions[k].updated)
             del self._sessions[oldest]
 
-    def _start(self, sender: str, url: str) -> str:
-        result, sources = self._run(url)
+    def _start(self, sender: str, url: str, lens: str = "general", provider: str | None = None) -> str:
+        if lens not in LENS_IDS:
+            raise GateError("Select general, backend, frontend, security, or system-design.")
+        provider = normalize_provider(provider)
+        result, sources = self._run(url, lens, provider)
         owner, repo, prefix = parse_repo_scope(url)
         model_run = result.get("model_run") or {}
         questions: list[Question] = []
         for item in result["questions"]:
             source_line = sources[item["path"]].splitlines()[item["line"] - 1]
             fact = Fact(item["id"], item["path"], item["line"], item["value"], source_line, "")
-            questions.append(Question(item["question"], fact, item["citation"]))
+            questions.append(Question(item["question"], fact, item["citation"], item.get("kind", "fact")))
         self._sessions[sender] = Session(
             url=url, owner=owner, repo=repo, commit=result["commit"], sources=sources, questions=questions,
             prefix=prefix, model_run=model_run,
             stats={"files_scanned": result.get("files_scanned"), "candidates": result.get("candidates"),
                    "partial_scan": result.get("partial_scan"), "seconds": result.get("seconds", {})},
+            lens=lens, provider=provider,
         )
         scope = f"{owner}/{repo}" + (f"/{prefix}" if prefix else "")
-        lines = [f"5 questions on {scope}."]
+        header = ("4 scored questions and 1 ungraded design reflection on "
+                  f"{scope}.") if lens == "system-design" else f"5 questions on {scope}."
+        lines = [header]
         for index, item in enumerate(result["questions"], start=1):
             lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}")
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
@@ -257,6 +310,7 @@ class InterviewStore:
 
     def _proof(self, session: Session) -> str:
         lines = [f"Proof for {session.owner}/{session.repo}"]
+        lines.append(f"Provider: {PROVIDER_LABELS[session.provider]}")
         model_run = session.model_run
         if model_run:
             lines.append(f"Model: {model_run.get('provider', '')} {model_run.get('model', '')}".strip())
@@ -280,13 +334,16 @@ class InterviewStore:
         del self._sessions[sender]
         if session.prefix:
             pinned_commit, latest_sources, _ = self._fetch(
-                session.owner, session.repo, pinned_commit=session.commit, prefix=session.prefix,
+                session.owner, session.repo, pinned_commit=session.commit, prefix=session.prefix, lens=session.lens,
             )
         else:
-            pinned_commit, latest_sources, _ = self._fetch(session.owner, session.repo, pinned_commit=session.commit)
+            pinned_commit, latest_sources, _ = self._fetch(
+                session.owner, session.repo, pinned_commit=session.commit, lens=session.lens,
+            )
         if pinned_commit != session.commit:
             raise GateError("Pinned commit changed; cannot score.")
         graded = score_answers(session.questions, answers, latest_sources)
+        fact_questions = [question for question in session.questions if question.kind == "fact"]
         if self._cards:
             rows = [
                 {"question": question.text, "value": question.fact.value, "path": question.fact.path,
@@ -294,12 +351,12 @@ class InterviewStore:
                  "code": (session.sources.get(question.fact.path, "").splitlines()[question.fact.line - 1].strip()
                           if 0 < question.fact.line <= len(session.sources.get(question.fact.path, "").splitlines())
                           else "")}
-                for question, detail in zip(session.questions, graded["details"])
+                for question, detail in zip(fact_questions, graded["details"])
             ]
             scope = f"{session.owner}/{session.repo}" + (f"/{session.prefix}" if session.prefix else "")
             return CardReply(text="Graded. Details below.", cards=[result_card(scope, rows, str(uuid4()))])
         lines = [f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%}) · {session.owner}/{session.repo}"]
-        for index, (question, detail) in enumerate(zip(session.questions, graded["details"]), start=1):
+        for index, (question, detail) in enumerate(zip(fact_questions, graded["details"]), start=1):
             if detail["surfaced"]:
                 lines.append(f"{index}. ✓ {question.fact.value} — {question.fact.path}:{question.fact.line}")
             else:

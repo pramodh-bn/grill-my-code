@@ -12,8 +12,8 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
-from grill import (Fact, GateError, LENS_IDS, Question, fetch_sources, parse_repo_scope,
-                  run_with_evidence, score_answers)
+from grill import (Fact, GateError, LENS_IDS, Question, fetch_sources, normalize_provider,
+                  parse_repo_scope, run_with_evidence, score_answers)
 import luxor_sandbox
 
 SESSION_TTL = 60 * 60
@@ -33,6 +33,7 @@ class Session:
     prefix: str = ""
     sources: dict[str, str] = field(default_factory=dict)
     lens: str = "general"
+    provider: str = "nebius"
 
 
 def error_for(exc: GateError) -> tuple[int, str]:
@@ -51,11 +52,16 @@ def error_for(exc: GateError) -> tuple[int, str]:
 def start_interview(body: dict) -> dict:
     repo_url = body.get("repoUrl")
     lens = body.get("lens")
+    provider = body.get("provider")
     if (not isinstance(repo_url, str) or len(repo_url) > 300 or lens not in LENS_IDS
             or body.get("questionCount") != 5):
         raise ValueError("Enter a public repository URL and select a supported lens (five questions).")
+    try:
+        provider = normalize_provider(provider)
+    except GateError as exc:
+        raise ValueError(str(exc)) from exc
     owner, repo, prefix = parse_repo_scope(repo_url)
-    result, sources = run_with_evidence(repo_url, lens)
+    result, sources = run_with_evidence(repo_url, lens, provider)
     questions = tuple(
         Question(item["question"], Fact(item["id"], item["path"], item["line"], item["value"],
                                         sources[item["path"]].splitlines()[item["line"] - 1], ""),
@@ -70,13 +76,14 @@ def start_interview(body: dict) -> dict:
                 del _sessions[key]
         if len(_sessions) >= MAX_SESSIONS:
             del _sessions[next(iter(_sessions))]
-        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix, sources, lens)
+        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix, sources, lens, provider)
     return {
         "sessionId": session_id,
         "commit": result["commit"],
         "elapsedSeconds": result["seconds"]["total"],
         **({"modelRun": result["model_run"]} if "model_run" in result else {}),
         "partialScan": result["partial_scan"],
+        "provider": provider,
         "questions": [{"id": q.fact.id, "text": q.text, "path": q.fact.path, "line": q.fact.line,
                        "citation": {"label": f"{q.fact.path}:{q.fact.line}", "url": q.url}, "kind": q.kind}
                       for q in questions],

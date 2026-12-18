@@ -8,9 +8,12 @@
 
 export type Lens = 'general' | 'backend' | 'frontend' | 'security' | 'system-design'
 
+export type Provider = 'nebius' | 'fireworks'
+
 export interface StartInterviewRequest {
   repoUrl: string
   lens: Lens
+  provider: Provider
   questionCount: 5
 }
 
@@ -39,6 +42,7 @@ export interface StartInterviewResponse {
   /** Full commit SHA the questions are pinned to. */
   commit: string
   elapsedSeconds: number
+  provider: Provider
   /** Present only for Nebius calls with a real model ID and positive token usage. */
   modelRun?: { provider: string; model: string; latencyMs: number; completionTokens: number }
   /** True when the server hit a file/size limit and scanned only part of the repo. */

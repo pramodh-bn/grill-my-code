@@ -30,7 +30,7 @@ class ServerTests(unittest.TestCase):
                                 'latencyMs': 99, 'completionTokens': 17}}
         with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})), \
              patch.object(server, 'fetch_sources', return_value=(COMMIT, {'app/config.py': SOURCE}, False)) as fetch:
-            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'questionCount': 5})
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'provider': 'nebius', 'questionCount': 5})
             self.assertNotIn('"value"', json.dumps(session))
             self.assertNotIn('TIMEOUT = 12', json.dumps(session))
             self.assertEqual(session['modelRun']['model'], 'served/model')
@@ -38,6 +38,7 @@ class ServerTests(unittest.TestCase):
             self.assertEqual((scored['surfaced'], scored['asked'], scored['score']), (1, 5, .2))
             self.assertEqual(scored['details'][0]['citation']['url'], ITEM['citation'])
             fetch.assert_called_once_with('example', 'public', pinned_commit=COMMIT, lens='general')
+            self.assertEqual(session['provider'], 'nebius')
 
     def test_changed_evidence_refuses_all_scores(self):
         result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
@@ -56,6 +57,24 @@ class ServerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             server.grade_interview(session['sessionId'], {'answers': [{'questionId': 'other', 'text': '12'}]})
 
+    def test_provider_can_be_switched_per_request(self):
+        result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
+        with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})) as run:
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'provider': 'fireworks', 'questionCount': 5})
+        run.assert_called_once_with(REPO, 'general', 'fireworks')
+        self.assertEqual(session['provider'], 'fireworks')
+
+    def test_provider_alias_nexus_maps_to_fireworks(self):
+        result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
+        with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})) as run:
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'provider': 'nexus', 'questionCount': 5})
+        run.assert_called_once_with(REPO, 'general', 'fireworks')
+        self.assertEqual(session['provider'], 'fireworks')
+
+    def test_invalid_provider_rejected(self):
+        with self.assertRaises(ValueError):
+            server.start_interview({'repoUrl': REPO, 'lens': 'general', 'provider': 'openai', 'questionCount': 5})
+
     def test_system_design_lens_hides_fact_values_and_excludes_reflection_from_score(self):
         questions = []
         for i in range(5):
@@ -65,14 +84,14 @@ class ServerTests(unittest.TestCase):
         source = ''.join(f'TIMEOUT = 12\n' for _ in range(5))
         with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': source})) as run, \
              patch.object(server, 'fetch_sources', return_value=(COMMIT, {'app/config.py': source}, False)) as fetch:
-            session = server.start_interview({'repoUrl': REPO, 'lens': 'system-design', 'questionCount': 5})
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'system-design', 'provider': 'nebius', 'questionCount': 5})
             self.assertNotIn('"value"', json.dumps(session))
             self.assertEqual([q['kind'] for q in session['questions']], ['fact'] * 4 + ['reflection'])
             scored = server.grade_interview(session['sessionId'], {'answers': [
                 {'questionId': f'F{i}', 'text': '12'} for i in range(4)
             ]})
             self.assertEqual((scored['surfaced'], scored['asked'], scored['score']), (4, 4, 1))
-            run.assert_called_once_with(REPO, 'system-design')
+            run.assert_called_once_with(REPO, 'system-design', 'nebius')
             fetch.assert_called_once_with('example', 'public', pinned_commit=COMMIT, lens='system-design')
 
     def test_http_start_hides_fact_value(self):

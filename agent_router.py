@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from card_coach import CARD_START_COMMANDS, CardCoachStore
 from coach import COACH_START_COMMANDS, CoachStore
-from fetch_interview import InterviewStore, PUBLIC_REPO, strip_mentions
+from fetch_interview import InterviewStore, PUBLIC_REPO, PROVIDER_LABELS, PROVIDER_WORDS, strip_mentions
 
 HELP_TEXT = (
     "Copy and send one of these:\n\n"
@@ -14,6 +14,8 @@ HELP_TEXT = (
     "   (a short dogfooding demo on Grill Me on My Code's own prototype server.py, not your repository)\n"
     "3. coach evict\n"
     "   (a second dogfooding branch: session store eviction at MAX_SESSIONS)\n\n"
+    "You can also choose a lens before a repository URL: backend, frontend, security, or design.\n"
+    "To switch model providers, send shipmas, nexus, nebius, or fireworks.\n\n"
     "After a question, reply yes or no then explain, or send numbered answers like \"1) 30 seconds\"."
 )
 
@@ -27,6 +29,17 @@ class AgentRouter:
     def handle(self, sender: str, message: str) -> str:
         clean = strip_mentions(message)
         command = clean.lower().strip(" .!")
+        if command in PROVIDER_WORDS:
+            provider = self.interviews.set_provider(sender, PROVIDER_WORDS[command])
+            return f"Using {PROVIDER_LABELS[provider]} for the next interview."
+        if command.startswith("use "):
+            token = command[4:].strip(" .!")
+            if token in PROVIDER_WORDS:
+                provider = self.interviews.set_provider(sender, PROVIDER_WORDS[token])
+                return f"Using {PROVIDER_LABELS[provider]} for the next interview."
+        if command == "provider":
+            provider = self.interviews.provider_for(sender)
+            return f"Current provider: {PROVIDER_LABELS[provider]}."
         if self.card_coach.has_session(sender) and not PUBLIC_REPO.search(clean):
             return self.card_coach.handle(sender, clean)
         if command in CARD_START_COMMANDS:

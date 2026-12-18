@@ -32,9 +32,9 @@ class AgentRouterTests(unittest.TestCase):
     def setUp(self):
         self.fetches = []
         interviews = InterviewStore(
-            run_fn=lambda url: (RESULT, SOURCES),
-            fetch_fn=lambda owner, repo, pinned_commit=None: (
-                self.fetches.append((owner, repo, pinned_commit)) or (pinned_commit, SOURCES, False)),
+            run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES),
+            fetch_fn=lambda owner, repo, pinned_commit=None, prefix='', lens='general': (
+                self.fetches.append((owner, repo, pinned_commit, prefix, lens)) or (pinned_commit, SOURCES, False)),
             sandbox_fn=lambda *args: {'ran': False, 'reason': 'LUXOR_API_KEY is not configured on this server.'},
             shorten_fn=lambda url: '',
             cards=False,
@@ -54,6 +54,21 @@ class AgentRouterTests(unittest.TestCase):
         self.assertIn('coach', reply)
         self.assertIn('not your repository', reply)
 
+    def test_provider_commands_switch_model_provider(self):
+        reply = self.router.handle('sender-a', 'nexus')
+        self.assertIn('Fireworks Nexus', reply)
+        self.assertEqual(self.router.interviews.provider_for('sender-a'), 'fireworks')
+
+        reply = self.router.handle('sender-a', 'shipmas')
+        self.assertIn('Nebius Token Factory', reply)
+        self.assertEqual(self.router.interviews.provider_for('sender-a'), 'nebius')
+
+    def test_provider_prefix_on_repository_url_uses_requested_provider(self):
+        self.router.handle('sender-a', 'nexus')
+        reply = self.router.handle('sender-a', f'nexus backend {URL}')
+        self.assertIn('5 questions on example/repo.', reply)
+        self.assertEqual(self.router.interviews.provider_for('sender-a'), 'fireworks')
+
     def test_coach_command_starts_coach_and_answers_route_to_it(self):
         first = self.router.handle('sender-a', '@grillmycode coach')
         self.assertIn("Demo coach", first)
@@ -69,7 +84,7 @@ class AgentRouterTests(unittest.TestCase):
         self.assertNotIn('Nebius', reply)
         graded = self.router.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', graded)
-        self.assertEqual(self.fetches, [('example', 'repo', COMMIT)])
+        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, '', 'general')])
 
     def test_switching_between_coach_and_interview_clears_the_other_session(self):
         self.router.handle('sender-a', 'coach')

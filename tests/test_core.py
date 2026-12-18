@@ -4,8 +4,8 @@ from io import BytesIO
 from urllib.error import HTTPError
 
 from grill import (Fact, GateError, Question, ask_fireworks, ask_nebius, fetch_sources, find_candidates,
-                   http_error_detail, interview_cli, is_code_file, non_code_lines, parse_question_reply,
-                   parse_repo_scope, run, score_answers, select_files, verify_fact)
+                   http_error_detail, interview_cli, is_code_file, normalize_provider, non_code_lines,
+                   parse_question_reply, parse_repo_scope, run, score_answers, select_files, verify_fact)
 
 
 class FactVerifierTests(unittest.TestCase):
@@ -113,6 +113,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result["rejected_proposals"], 0)
         self.assertEqual(set(result["seconds"]), {"fetch", "scan", "model", "verify", "total"})
         self.assertTrue(all(q["citation"].endswith(f"#L{i}") for i, q in enumerate(result["questions"], 1)))
+
+    def test_provider_aliases_normalize_to_supported_providers(self):
+        self.assertEqual(normalize_provider('shipmas'), 'nebius')
+        self.assertEqual(normalize_provider('nexus'), 'fireworks')
+        self.assertEqual(normalize_provider('nebius'), 'nebius')
+        self.assertEqual(normalize_provider('fireworks'), 'fireworks')
+        with self.assertRaises(GateError):
+            normalize_provider('openai')
 
     @patch("grill.urlopen", side_effect=HTTPError("https://api.tokenfactory.us-north1.nebius.com/v1/chat/completions", 404, "Not found", {}, BytesIO(b'{"error":{"message":"Model not found"}}')))
     def test_regional_nebius_error_is_labeled_nebius(self, urlopen):

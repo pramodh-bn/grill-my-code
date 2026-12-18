@@ -2,7 +2,10 @@ import unittest
 
 import json
 
-from fetch_interview import CardReply, InterviewStore, START_HINT, parse_numbered_answers, strip_mentions
+from fetch_interview import (
+    CardReply, InterviewStore, START_HINT, interview_request_from_message,
+    parse_numbered_answers, strip_mentions,
+)
 from grill import GateError
 
 COMMIT = 'a' * 40
@@ -19,6 +22,7 @@ RESULT = {
     'questions': ITEMS, 'seconds': {'total': 1.5},
     'model_run': {'provider': 'Nebius Token Factory', 'model': 'served/model',
                   'latencyMs': 1200, 'completionTokens': 42},
+    'provider': 'nebius',
 }
 
 
@@ -26,13 +30,19 @@ class FetchInterviewTests(unittest.TestCase):
     def setUp(self):
         self.fetches = []
 
-        def fake_fetch(owner, repo, pinned_commit=None, prefix=""):
-            self.fetches.append((owner, repo, pinned_commit, prefix))
+        def fake_fetch(owner, repo, pinned_commit=None, prefix="", lens="general"):
+            self.fetches.append((owner, repo, pinned_commit, prefix, lens))
             return pinned_commit, SOURCES, False
 
         self.sandbox_calls = []
+        self.requests = []
+
+        def fake_run(url, lens='general', provider=None):
+            self.requests.append((url, lens, provider))
+            return RESULT, SOURCES
+
         self.store = InterviewStore(
-            run_fn=lambda url: (RESULT, SOURCES),
+            run_fn=fake_run,
             fetch_fn=fake_fetch,
             sandbox_fn=self.fake_sandbox,
             shorten_fn=lambda url: 'https://is.gd/test',
@@ -57,6 +67,43 @@ class FetchInterviewTests(unittest.TestCase):
             self.assertNotIn(item['citation'], reply)
         self.assertNotIn('http', reply)
         self.assertIn('sandbox', reply)
+
+    def test_lens_and_provider_prefixes_are_parsed(self):
+        url, lens, provider = interview_request_from_message(
+            f'backend nexus {URL}'
+        )
+        self.assertEqual(url, URL)
+        self.assertEqual(lens, 'backend')
+        self.assertEqual(provider, 'fireworks')
+
+        url, lens, provider = interview_request_from_message(
+            f'shipmas design {URL}'
+        )
+        self.assertEqual(url, URL)
+        self.assertEqual(lens, 'system-design')
+        self.assertEqual(provider, 'nebius')
+
+    def test_design_lens_uses_four_facts_and_one_reflection(self):
+        design_items = [
+            {**ITEMS[0], 'kind': 'fact'},
+            {**ITEMS[1], 'kind': 'fact'},
+            {**ITEMS[2], 'kind': 'fact'},
+            {**ITEMS[3], 'kind': 'fact'},
+            {**ITEMS[4], 'kind': 'reflection'},
+        ]
+        design_result = {**RESULT, 'questions': design_items, 'lens': 'system-design'}
+
+        def fake_design_run(url, lens='general', provider=None):
+            self.requests.append((url, lens, provider))
+            return design_result, SOURCES
+
+        self.store._run = fake_design_run
+        reply = self.store.handle('sender-a', f'design nexus {URL}')
+        self.assertIn('4 scored questions and 1 ungraded design reflection', reply)
+        self.assertIn('Question 1?', reply)
+        graded = self.store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) reflection')
+        self.assertIn('Score: 4/4 (100%)', graded)
+        self.assertEqual(self.requests, [(URL, 'system-design', 'fireworks')])
 
     def test_proof_command_shows_model_tokens_commit_and_scan(self):
         self.store.handle('sender-a', URL)
@@ -83,7 +130,7 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertNotIn('http', reply)
 
     def test_card_reply_builds_custom_card_with_questions_and_buttons(self):
-        store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
+        store = InterviewStore(run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
         self.assertIsInstance(reply, CardReply)
         self.assertEqual(reply.text, 'Fill the answer boxes, tap a button, or reply with numbered answers.')
@@ -108,8 +155,8 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertIn('links', hint)
 
     def test_grading_with_cards_returns_result_card(self):
-        store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES),
-                               fetch_fn=lambda owner, repo, pinned_commit=None: (pinned_commit, SOURCES, False),
+        store = InterviewStore(run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES),
+                               fetch_fn=lambda owner, repo, pinned_commit=None, prefix="", lens="general": (pinned_commit, SOURCES, False),
                                cards=True)
         store.handle('sender-a', URL)
         reply = store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25')
@@ -128,7 +175,7 @@ class FetchInterviewTests(unittest.TestCase):
         reply = self.store.handle('sender-a', '@grillmycode 1) 30 seconds 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', reply)
         self.assertIn('1. ✓ 30 — config.py:1', reply)
-        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, '')])
+        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, '', 'general')])
         self.assertEqual(self.store.handle('sender-a', '1) 30'), START_HINT)
 
     def test_scoped_subdirectory_url_keeps_prefix_for_grading(self):
@@ -136,7 +183,7 @@ class FetchInterviewTests(unittest.TestCase):
         reply = self.store.handle('sender-a', f'Interview {scoped}')
         self.assertIn('5 questions on example/repo/sub.', reply)
         self.assertIn('Score: 5/5', self.store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25'))
-        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, 'sub')])
+        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, 'sub', 'general')])
 
     def test_partial_answers_score_only_surfaced_facts(self):
         self.store.handle('sender-a', URL)
@@ -170,7 +217,7 @@ class FetchInterviewTests(unittest.TestCase):
 
     def test_changed_pinned_commit_refuses_score(self):
         self.store.handle('sender-a', URL)
-        self.store._fetch = lambda owner, repo, pinned_commit=None: ('b' * 40, SOURCES, False)
+        self.store._fetch = lambda owner, repo, pinned_commit=None, prefix="", lens="general": ('b' * 40, SOURCES, False)
         with self.assertRaisesRegex(GateError, 'Pinned commit changed'):
             self.store.handle('sender-a', '1) 30')
 
@@ -184,7 +231,7 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertIn('5 questions on example/repo.', restarted)
 
     def test_failed_run_raises_without_creating_session(self):
-        def boom(url):
+        def boom(url, lens='general', provider=None):
             raise GateError('Only 2 verified candidate facts found; need five.')
 
         self.store._run = boom
@@ -193,7 +240,7 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertEqual(self.store.handle('sender-a', '1) 30'), START_HINT)
 
     def test_expired_sessions_are_pruned(self):
-        self.store = InterviewStore(ttl_seconds=0, run_fn=lambda url: (RESULT, SOURCES))
+        self.store = InterviewStore(ttl_seconds=0, run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES))
         self.store.handle('sender-a', URL)
         self.assertEqual(self.store.handle('sender-a', '1) 30'), START_HINT)
 

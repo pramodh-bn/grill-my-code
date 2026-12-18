@@ -5,13 +5,14 @@ import { DemoBadge } from './demo-badge'
 interface SessionBarProps {
   repoLabel: string
   lens: Lens
+  provider: string
   commit: string
   elapsedSeconds: number
   isDemo: boolean
   modelRun?: { provider: string; model: string; latencyMs: number; completionTokens: number }
 }
 
-export function SessionBar({ repoLabel, lens, commit, elapsedSeconds, isDemo, modelRun }: SessionBarProps) {
+export function SessionBar({ repoLabel, lens, provider, commit, elapsedSeconds, isDemo, modelRun }: SessionBarProps) {
   const lensDef = getLens(lens)
   return (
     <div className="border-b border-border bg-card">
@@ -25,6 +26,10 @@ export function SessionBar({ repoLabel, lens, commit, elapsedSeconds, isDemo, mo
           <dd className="flex items-center gap-1.5 text-foreground">
             {lensDef.title}
           </dd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <dt className="text-muted-foreground">provider</dt>
+          <dd className="text-foreground">{provider}</dd>
         </div>
         <div className="flex items-center gap-1.5">
           <dt className="text-muted-foreground">commit</dt>

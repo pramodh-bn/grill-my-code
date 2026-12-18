@@ -120,6 +120,12 @@ LENS_FILE_WORDS = {
     ),
 }
 LENS_SUFFIX_HINTS = {"frontend": (".tsx", ".jsx")}
+PROVIDER_IDS = ("nebius", "fireworks")
+PROVIDER_ALIASES = {"shipmas": "nebius", "nexus": "fireworks"}
+PROVIDER_LABELS = {
+    "nebius": "Nebius Token Factory",
+    "fireworks": "Fireworks Nexus",
+}
 
 
 class GateError(Exception):
@@ -197,6 +203,17 @@ def validate_lens(lens: str) -> str:
     if lens not in LENS_IDS:
         raise GateError("Select general, backend, frontend, security, or system-design.")
     return lens
+
+
+def normalize_provider(provider: str | None) -> str:
+    """Accept direct provider names or demo-profile aliases."""
+    if provider is None:
+        provider = os.environ.get("GRILL_MODEL_PROVIDER", "fireworks")
+    provider = provider.lower().strip()
+    provider = PROVIDER_ALIASES.get(provider, provider)
+    if provider not in PROVIDER_IDS:
+        raise GateError("Select Nebius or Fireworks.")
+    return provider
 
 
 def get_json(url: str, *, payload: dict | None = None, key: str | None = None, timeout: int = HTTP_TIMEOUT) -> dict:
@@ -741,8 +758,9 @@ def score_answers(questions: list[Question], answers: dict[str, str], sources: d
             "asked": len(graded_questions), "details": details}
 
 
-def run_with_evidence(url: str, lens: str = "general") -> tuple[dict, dict[str, str]]:
+def run_with_evidence(url: str, lens: str = "general", provider: str | None = None) -> tuple[dict, dict[str, str]]:
     validate_lens(lens)
+    provider = normalize_provider(provider)
     started = monotonic()
     timings: dict[str, float] = {}
     owner, repo, prefix = parse_repo_scope(url)
@@ -752,14 +770,11 @@ def run_with_evidence(url: str, lens: str = "general") -> tuple[dict, dict[str, 
     timings["scan"] = monotonic() - started - timings["fetch"]
     if len(facts) < 5:
         raise GateError(f"Only {len(facts)} verified {LENS_LABELS[lens]} candidate facts found; need five.")
-    provider = os.environ.get("GRILL_MODEL_PROVIDER", "fireworks").lower()
     try:
         if provider == "nebius":
             proposals, model_run = ask_nebius(facts, lens)
         elif provider == "fireworks":
             proposals, model_run = ask_fireworks(facts, lens), None
-        else:
-            raise GateError("GRILL_MODEL_PROVIDER must be fireworks or nebius.")
     except GateError as exc:
         timings["model"] = monotonic() - started - timings["fetch"] - timings["scan"]
         exc.seconds = {**{name: round(value, 3) for name, value in timings.items()},
@@ -785,6 +800,7 @@ def run_with_evidence(url: str, lens: str = "general") -> tuple[dict, dict[str, 
             "seconds": {**{name: round(value, 3) for name, value in timings.items()}, "total": round(total, 3)},
             "under_20_seconds": total < 20}
     result["lens"] = lens
+    result["provider"] = provider
     if prefix:
         result["scope"] = prefix
     if model_run:
@@ -792,13 +808,14 @@ def run_with_evidence(url: str, lens: str = "general") -> tuple[dict, dict[str, 
     return result, sources
 
 
-def run(url: str, lens: str = "general") -> dict:
+def run(url: str, lens: str = "general", provider: str | None = None) -> dict:
     """CLI result; the HTTP adapter keeps source text server-side."""
-    result, _ = run_with_evidence(url, lens)
+    result, _ = run_with_evidence(url, lens, provider)
     return result
 
 
-def interview_cli(url: str, lens: str = "general", input_fn=input, output_fn=print) -> dict:
+def interview_cli(url: str, lens: str = "general", provider: str | None = None,
+                  input_fn=input, output_fn=print) -> dict:
     """Ask one pinned question per turn; reveal facts only after code-based grading."""
     color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
@@ -810,9 +827,10 @@ def interview_cli(url: str, lens: str = "general", input_fn=input, output_fn=pri
     green = lambda text: style(text, "32")
     red = lambda text: style(text, "31")
     validate_lens(lens)
-    result, sources = run_with_evidence(url, lens)
+    provider = normalize_provider(provider)
+    result, sources = run_with_evidence(url, lens, provider)
     owner, repo, prefix = parse_repo_scope(url)
-    output_fn(bold(f"Grill Me on My Code · {owner}/{repo} · {LENS_LABELS[lens]} lens"))
+    output_fn(bold(f"Grill Me on My Code · {owner}/{repo} · {LENS_LABELS[lens]} lens · {PROVIDER_LABELS[provider]}"))
     model_run = result.get("model_run") or {}
     meta = f"Pinned {result['commit'][:7]}"
     if model_run:
@@ -882,13 +900,15 @@ def main() -> int:
     parser.add_argument("--interview", action="store_true", help="Ask five questions in the terminal and score your answers")
     parser.add_argument("--lens", choices=LENS_IDS, default="general",
                         help="Interview lens: general, backend, frontend, security, or system-design")
+    parser.add_argument("--provider", choices=PROVIDER_IDS + tuple(PROVIDER_ALIASES), default=None,
+                        help="Model provider: nebius, fireworks, shipmas, or nexus")
     args = parser.parse_args()
     started = monotonic()
     try:
         if args.interview:
-            interview_cli(args.repo_url, args.lens)
+            interview_cli(args.repo_url, args.lens, args.provider)
         else:
-            print(json.dumps(run(args.repo_url, args.lens), indent=2))
+            print(json.dumps(run(args.repo_url, args.lens, args.provider), indent=2))
         return 0
     except (EOFError, KeyboardInterrupt):
         print("\nInterview stopped without a score.", file=sys.stderr)

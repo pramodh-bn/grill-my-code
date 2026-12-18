@@ -4,15 +4,17 @@ import { type FormEvent, type RefObject, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { validateRepoUrl } from '@/lib/interview/github'
-import type { GenerationStep, InterviewApiError, Lens } from '@/lib/interview/types'
+import type { GenerationStep, InterviewApiError, Lens, Provider } from '@/lib/interview/types'
 import { ErrorPanel } from './error-panel'
 import { GenerationProgress, type StepState } from './generation-progress'
 import { LensPicker } from './lens-picker'
+import { ProviderPicker } from './provider-picker'
 import { RepoUrlField } from './repo-url-field'
 
 interface SetupScreenProps {
   repoUrl: string
   lens: Lens
+  provider: Provider
   isDemo: boolean
   isGenerating: boolean
   stepStates: Record<GenerationStep, StepState>
@@ -21,11 +23,12 @@ interface SetupScreenProps {
   lensRef: RefObject<HTMLFieldSetElement | null>
   onRepoUrlChange: (value: string) => void
   onLensChange: (lens: Lens) => void
+  onProviderChange: (provider: Provider) => void
   onStart: () => void
 }
 
 export function SetupScreen(props: SetupScreenProps) {
-  const { repoUrl, lens, isDemo, isGenerating, stepStates, elapsed, error, lensRef } = props
+  const { repoUrl, lens, provider, isDemo, isGenerating, stepStates, elapsed, error, lensRef } = props
   const [touched, setTouched] = useState(false)
   const validation = validateRepoUrl(repoUrl)
 
@@ -66,6 +69,8 @@ export function SetupScreen(props: SetupScreenProps) {
           />
 
           <LensPicker ref={lensRef} value={lens} isDemo={isDemo} disabled={isGenerating} onChange={props.onLensChange} />
+
+          <ProviderPicker value={provider} disabled={isGenerating} onChange={props.onProviderChange} />
 
 
           <div className="flex flex-wrap items-center gap-4">

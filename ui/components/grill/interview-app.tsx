@@ -8,12 +8,14 @@ import {
   type GenerationStep,
   type GradeInterviewResponse,
   type Lens,
+  type Provider,
   type StartInterviewResponse,
 } from '@/lib/interview/types'
 import { AppHeader } from './app-header'
 import { initialStepStates, type StepState } from './generation-progress'
 import { InterviewScreen } from './interview-screen'
 import { ResultsScreen } from './results-screen'
+import { getProvider } from '@/lib/interview/providers'
 import { SessionBar } from './session-bar'
 import { SetupScreen } from './setup-screen'
 
@@ -30,6 +32,7 @@ function toApiError(error: unknown): InterviewApiError {
 export function InterviewApp() {
   const [repoUrl, setRepoUrl] = useState('')
   const [lens, setLens] = useState<Lens>('general')
+  const [provider, setProvider] = useState<Provider>('nebius')
   const [phase, setPhase] = useState<Phase>({ name: 'setup' })
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [isGenerating, setIsGenerating] = useState(false)
@@ -70,7 +73,7 @@ export function InterviewApp() {
 
     try {
       const session = await startInterview(
-        { repoUrl: repoUrl.trim(), lens, questionCount: 5 },
+        { repoUrl: repoUrl.trim(), lens, provider, questionCount: 5 },
         {
           signal: controller.signal,
         },
@@ -119,6 +122,7 @@ export function InterviewApp() {
 
   const repo = parseGitHubRepoUrl(repoUrl)
   const repoLabel = repo ? `${repo.owner}/${repo.name}` : repoUrl
+  const providerDef = getProvider(provider)
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -127,6 +131,7 @@ export function InterviewApp() {
         <SessionBar
           repoLabel={repoLabel}
           lens={lens}
+          provider={providerDef.title}
           commit={phase.session.commit}
           elapsedSeconds={phase.session.elapsedSeconds}
           modelRun={phase.session.modelRun}
@@ -138,6 +143,7 @@ export function InterviewApp() {
           <SetupScreen
             repoUrl={repoUrl}
             lens={lens}
+            provider={provider}
             isDemo={USE_DEMO_DATA}
             isGenerating={isGenerating}
             stepStates={stepStates}
@@ -149,6 +155,7 @@ export function InterviewApp() {
               setStartError(null)
             }}
             onLensChange={setLens}
+            onProviderChange={setProvider}
             onStart={handleStart}
           />
         )}
