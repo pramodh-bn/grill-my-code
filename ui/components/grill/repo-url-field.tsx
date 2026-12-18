@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils'
 
-export const EXAMPLE_REPO = 'https://github.com/psf/requests'
+export const EXAMPLE_REPO = 'https://github.com/pramodh-bn/conversation-sparring'
 
 interface RepoUrlFieldProps {
   value: string

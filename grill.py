@@ -606,10 +606,27 @@ def run(url: str) -> dict:
 
 def interview_cli(url: str, input_fn=input, output_fn=print) -> dict:
     """Ask one pinned question per turn; reveal facts only after code-based grading."""
+    color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+    def style(text: str, code: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if color else text
+
+    bold = lambda text: style(text, "1")
+    dim = lambda text: style(text, "2")
+    green = lambda text: style(text, "32")
+    red = lambda text: style(text, "31")
     result, sources = run_with_evidence(url)
-    owner, repo = parse_repo_url(url)
-    output_fn(f"Ready: five questions from {owner}/{repo} at {result['commit'][:7]} "
-              f"(generated in {result['seconds']['total']:.3f}s).")
+    owner, repo, prefix = parse_repo_scope(url)
+    output_fn(bold(f"Grill Me on My Code · {owner}/{repo}"))
+    model_run = result.get("model_run") or {}
+    meta = f"Pinned {result['commit'][:7]}"
+    if model_run:
+        meta += (f" · {model_run.get('model', result.get('model'))} · "
+                 f"{model_run.get('latencyMs', 0) / 1000:.2f}s")
+    elif result.get("model"):
+        meta += f" · {result['model']}"
+    output_fn(dim(f"{meta} · generated in {result['seconds']['total']:.3f}s"))
+    output_fn("Five questions. Answer with the exact value; grading checks the pinned source line.")
     stages = result["seconds"]
     if all(stage in stages for stage in ("fetch", "scan", "model", "verify")):
         output_fn("Generation stages: " + ", ".join(
@@ -620,25 +637,41 @@ def interview_cli(url: str, input_fn=input, output_fn=print) -> dict:
         source = sources[item["path"]].splitlines()[item["line"] - 1]
         fact = Fact(item["id"], item["path"], item["line"], item["value"], source, "")
         questions.append(Question(item["question"], fact, item["citation"]))
-        output_fn(f"\n{index}/5. {item['question']}\nEvidence: {item['path']}:{item['line']}\n{item['citation']}")
+        output_fn("")
+        output_fn(bold(f"Question {index}/{len(result['questions'])}") + f"  {item['question']}")
+        output_fn(dim(f"Evidence: {item['path']}:{item['line']} · {item['citation']}"))
         answers[item["id"]] = input_fn("Your answer: ")
 
     # A pinned re-fetch prevents a score if source evidence has disappeared or changed.
     grading_started = monotonic()
-    pinned_commit, latest_sources, _ = fetch_sources(owner, repo, pinned_commit=result["commit"])
+    if prefix:
+        pinned_commit, latest_sources, _ = fetch_sources(owner, repo, pinned_commit=result["commit"], prefix=prefix)
+    else:
+        pinned_commit, latest_sources, _ = fetch_sources(owner, repo, pinned_commit=result["commit"])
     if pinned_commit != result["commit"]:
         raise GateError("Pinned commit changed; cannot score.")
     recheck_seconds = monotonic() - grading_started
     graded = score_answers(questions, answers, latest_sources)
     score_seconds = monotonic() - grading_started - recheck_seconds
     machine_seconds = result["seconds"]["total"] + monotonic() - grading_started
-    output_fn(f"\nScore: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%})")
+    output_fn("")
+    output_fn(bold(f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%})"))
     output_fn(f"Machine timing (excludes answering): generation {result['seconds']['total']:.3f}s, "
               f"evidence recheck {recheck_seconds:.3f}s, scoring {score_seconds:.3f}s, "
               f"total {machine_seconds:.3f}s")
-    for question, detail in zip(questions, graded["details"]):
-        output_fn(f"{question.fact.id}: {'surfaced' if detail['surfaced'] else 'missing'} "
-                  f"| expected {question.fact.value} | {question.url}")
+    missed: list[Question] = []
+    for number, (question, detail) in enumerate(zip(questions, graded["details"]), start=1):
+        mark = green("✓") if detail["surfaced"] else red("✗")
+        state = "surfaced" if detail["surfaced"] else "missing"
+        output_fn(f"{mark} {number}. {state} · expected {question.fact.value} · "
+                  f"{question.fact.path}:{question.fact.line}")
+        if not detail["surfaced"]:
+            missed.append(question)
+    if missed:
+        output_fn("\nRead these lines next:")
+        for question in missed:
+            output_fn(f"  - {question.fact.path}:{question.fact.line}  {question.url}")
+    output_fn("\nNext: send another repo URL, or try the branch coach in ASI:One: https://asi1.ai/ai/grillmycode")
     return graded
 
 

@@ -20,6 +20,9 @@ export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onC
   const headingRef = useRef<HTMLHeadingElement>(null)
   const detailById = new Map(grade.details.map((d) => [d.questionId, d]))
   const percent = Math.round(grade.score * 100)
+  const missed = session.questions
+    .map((question) => ({ question, detail: detailById.get(question.id) }))
+    .filter(({ question, detail }) => question.kind !== 'reflection' && detail && !detail.surfaced)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -110,6 +113,43 @@ export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onC
           })}
         </ol>
       </section>
+
+      {missed.length > 0 && (
+        <section aria-labelledby="read-next-heading" className="flex flex-col gap-3 rounded-md border border-border bg-card p-5">
+          <h2 id="read-next-heading" className="text-sm font-medium">
+            Read these lines next
+          </h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {missed.map(({ question, detail }) => (
+              <li key={question.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-mono text-foreground">
+                  {question.path}:{question.line}
+                </span>
+                <a
+                  href={detail?.citation.url ?? question.citation.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  View source ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Then try the branch coach in ASI:One:{' '}
+            <a
+              href="https://asi1.ai/ai/grillmycode"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="rounded-sm font-mono text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              @grillmycode
+            </a>
+            .
+          </p>
+        </section>
+      )}
     </div>
   )
 }

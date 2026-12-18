@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { InterviewApiError, StartInterviewResponse } from '@/lib/interview/types'
@@ -43,6 +43,14 @@ export function InterviewScreen({
     }
     headingRef.current?.focus()
   }, [index])
+
+  function handleAnswerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      if (isLast) onSubmit()
+      else setIndex((i) => i + 1)
+    }
+  }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6 md:py-12">
@@ -123,13 +131,14 @@ export function InterviewScreen({
             rows={isReflection ? 7 : 4}
             value={answers[question.id] ?? ''}
             onChange={(event) => onAnswerChange(question.id, event.target.value)}
+            onKeyDown={handleAnswerKeyDown}
             disabled={isGrading}
             placeholder={isReflection ? 'Talk it through…' : 'State the value and where it applies.'}
             aria-describedby="answer-hint"
             className="w-full resize-y rounded-md border border-input bg-card px-3 py-2.5 text-base leading-relaxed placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25 disabled:opacity-60"
           />
           <p id="answer-hint" className="text-xs text-muted-foreground">
-            Answer from memory. Don’t paste secrets or private code.
+            Answer from memory. ⌘/Ctrl + Enter to continue. Don’t paste secrets or private code.
           </p>
         </div>
       </section>

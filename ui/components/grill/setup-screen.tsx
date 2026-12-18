@@ -44,13 +44,13 @@ export function SetupScreen(props: SetupScreenProps) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-10 sm:px-6 md:py-16">
       <section className="flex max-w-3xl flex-col gap-4">
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Interview prep for your own repo</p>
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">A fast code dive for code you didn&apos;t write</p>
         <h1 className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
           Know what your code <span className="bg-highlight px-1 [box-decoration-break:clone]">actually does.</span>
         </h1>
         <p className="max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-          Paste a public repository and answer five questions about the exact defaults, limits, and timeouts hiding in
-          it — each one pinned to a real source line.
+          Paste a public repository for a fast onramp: five questions about the exact defaults, limits, and timeouts
+          hiding in it — each one pinned to a real source line.
         </p>
       </section>
 
@@ -76,7 +76,7 @@ export function SetupScreen(props: SetupScreenProps) {
                   Preparing…
                 </>
               ) : (
-                'Start five-question interview'
+                'Start the code dive'
               )}
             </Button>
             <span className="text-sm text-muted-foreground">No sign-in. Interview sessions stay in server memory for one hour.</span>
@@ -97,13 +97,13 @@ function HowItWorks() {
   return (
     <section aria-labelledby="how-heading" className="flex flex-col gap-4 rounded-md border border-border bg-card p-5">
       <h2 id="how-heading" className="text-sm font-medium">
-        How grading works
+        How the code dive works
       </h2>
       <ul className="flex flex-col gap-3 text-sm leading-relaxed">
         <li>
-          <span className="font-medium">Exact facts, not prose.</span>{' '}
+          <span className="font-medium">Start with the facts.</span>{' '}
           <span className="text-muted-foreground">
-            An answer scores when it surfaces the cited fact; equivalent numeric forms count — style and length are ignored.
+            Five questions about defaults, limits, and timeouts pull you into the parts of the codebase that matter first.
           </span>
         </li>
         <li>
@@ -113,9 +113,24 @@ function HowItWorks() {
           </span>
         </li>
         <li>
-          <span className="font-medium">Computed, not judged.</span>{' '}
+          <span className="font-medium">Graded by code, not opinion.</span>{' '}
           <span className="text-muted-foreground">
-            The score is facts surfaced divided by facts asked, calculated by the server. No model opinion.
+            An answer scores when it surfaces the cited fact; equivalent numeric forms count — style and length are ignored.
+          </span>
+        </li>
+        <li>
+          <span className="font-medium">Then go deeper.</span>{' '}
+          <span className="text-muted-foreground">
+            Behavior questions, hints, a fresh transfer case, and real sandbox checks live in the ASI:One agent{' '}
+            <a
+              href="https://asi1.ai/ai/grillmycode"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="rounded-sm font-mono text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              @grillmycode
+            </a>
+            .
           </span>
         </li>
       </ul>

@@ -129,6 +129,7 @@ export function InterviewApp() {
           lens={lens}
           commit={phase.session.commit}
           elapsedSeconds={phase.session.elapsedSeconds}
+          modelRun={phase.session.modelRun}
           isDemo={USE_DEMO_DATA}
         />
       )}
@@ -177,6 +178,29 @@ export function InterviewApp() {
           />
         )}
       </main>
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 font-mono text-xs text-muted-foreground sm:px-6">
+          <span>Grill Me on My Code</span>
+          <span className="flex gap-4">
+            <a
+              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              href="https://github.com/pramodh-bn/grill-my-code"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              source
+            </a>
+            <a
+              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              href="https://asi1.ai/ai/grillmycode"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              @grillmycode
+            </a>
+          </span>
+        </div>
+      </footer>
     </div>
   )
 }
