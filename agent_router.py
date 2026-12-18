@@ -6,8 +6,12 @@ from coach import COACH_START_COMMANDS, CoachStore
 from fetch_interview import InterviewStore, PUBLIC_REPO, strip_mentions
 
 HELP_TEXT = (
-    "Send one public GitHub repository URL to get five Nebius-generated, source-verified interview questions, "
-    "or send \"coach\" to practice the session-expiry branch from this prototype's server.py."
+    "Copy and send one of these:\n"
+    "1. Interview https://github.com/pramodh-bn/conversation-sparring\n"
+    "   (or replace the link with any public GitHub repo URL for five source-verified questions)\n"
+    "2. coach\n"
+    "   (a short dogfooding demo on Grill Me on My Code's own prototype server.py, not your repository)\n"
+    "After a question, reply yes or no then explain, or send numbered answers like \"1) 30 seconds\"."
 )
 
 

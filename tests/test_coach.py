@@ -1,6 +1,6 @@
 import unittest
 
-from coach import CoachStore, verified_session_lines
+from coach import CoachStore, collapse_repeated_question, verified_session_lines
 from grill import GateError
 
 SOURCE = (
@@ -41,9 +41,12 @@ class CoachTests(unittest.TestCase):
 
     def test_wrong_prediction_gets_equality_hint_then_fresh_case_and_debrief(self):
         first = self.store.start('sender-a')
+        self.assertIn("dogfooding", first)
+        self.assertIn("not your repository", first)
         self.assertIn('You submit at exactly 3,600 seconds. Does grading begin?', first)
         self.assertIn('server.py:6', first)
         self.assertIn('sandbox', first)
+        self.assertIn('Reply yes or no, then explain.', first)
 
         hint = self.store.handle('sender-a', 'Yes. I thought it expired only after the hour was over.')
         self.assertIn('What happens at equality?', hint)
@@ -135,6 +138,13 @@ class CoachTests(unittest.TestCase):
         store.handle('sender-a', 'Yes, I thought it expired after the hour')
         self.assertIn('server.py:6', seen['prompt'])
         self.assertIn('Yes, I thought it expired after the hour', seen['prompt'])
+
+    def test_repeated_trailing_question_is_collapsed(self):
+        self.assertEqual(
+            collapse_repeated_question('At server.py:6, does grading begin? Does grading begin?'),
+            'At server.py:6, does grading begin?',
+        )
+        self.assertEqual(collapse_repeated_question('First? Second?'), 'First? Second?')
 
 
 if __name__ == '__main__':

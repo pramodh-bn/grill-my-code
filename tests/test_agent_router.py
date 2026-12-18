@@ -45,10 +45,16 @@ class AgentRouterTests(unittest.TestCase):
         self.router = AgentRouter(interviews=interviews, coach=coach)
 
     def test_unknown_message_returns_help_text(self):
-        self.assertEqual(self.router.handle('sender-a', 'hello'), HELP_TEXT)
+        reply = self.router.handle('sender-a', 'hello')
+        self.assertEqual(reply, HELP_TEXT)
+        self.assertIn('Interview https://github.com/pramodh-bn/conversation-sparring', reply)
+        self.assertIn('coach', reply)
+        self.assertIn('not your repository', reply)
 
     def test_coach_command_starts_coach_and_answers_route_to_it(self):
         first = self.router.handle('sender-a', '@grillmycode coach')
+        self.assertIn("Demo coach", first)
+        self.assertIn("not your repository", first)
         self.assertIn('You submit at exactly 3,600 seconds. Does grading begin?', first)
         self.assertIn('server.py:4', first)
         fresh = self.router.handle('sender-a', 'no')

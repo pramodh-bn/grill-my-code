@@ -176,3 +176,9 @@ Luxor emitted a `RESTRICTED_NETWORK` sandbox warning, which is expected on event
 ### Public GitHub repository
 
 The workspace was initialized as a Git repository and pushed publicly to `https://github.com/pramodh-bn/grill-my-code` (branch `main`). An earlier push went to the duplicate `grill-me-on-my-code` repository; origin now points at `grill-my-code`. `.env`, virtual environments, `.codex/`, logs, and ZIP archives are ignored; a staged-content scan found no real credentials, and the published tree returns 404 for `.env`.
+
+## December 18, 2026 - v2 answering tester feedback
+
+Two feedback notes arrived. One tester could not reach `asi1.ai` at all. The second (`plucky-koala`) reached the agent, liked the fast `SESSION_TTL` question and citations, and was confused that `coach` started on the prototype's own code without saying so. They suggested the coach should ask for a repo first or say it is a demo.
+
+The v2 change labels the coach as "Demo coach (dogfooding)" on the prototype's own `server.py`, not the tester's repository, and points people to a public repo URL for their own code. Unknown or greeting messages now return copy-and-send example prompts (`Interview https://github.com/pramodh-bn/conversation-sparring` or `coach`) plus the reply format, and every yes/no coach turn ends with "Reply yes or no, then explain." A duplicated trailing question from Nebius phrasing is collapsed. The repo URL `https://github.com/pramodh-bn/grill-my-code` was saved on the Shipmas project, clearing the public-repo challenge item. All 81 tests pass and the agent was restarted.

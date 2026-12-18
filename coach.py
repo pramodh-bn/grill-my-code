@@ -11,6 +11,7 @@ and owns the outcome. A Luxor Sandbox can run the real server.py boundary cases.
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -26,6 +27,26 @@ COACH_START_COMMANDS = {"coach", "coach demo", "demo", "practice", "practice ses
 COACH_TTL_SECONDS = 3600
 COACH_MAX_SESSIONS = 500
 PROTOTYPE_DIR = Path(__file__).resolve().parent
+DEMO_NOTE = (
+    "Demo coach (dogfooding): this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
+    "To interview your own code, send a public GitHub repository URL instead."
+)
+
+
+def with_reply_hint(text: str) -> str:
+    if "yes or no" in text.lower():
+        return text
+    return text + "\nReply yes or no, then explain."
+
+
+def collapse_repeated_question(text: str) -> str:
+    """Drop a duplicated trailing question produced by the model."""
+    parts = [part.strip() for part in re.split(r"(?<=\?)", text) if part.strip()]
+    if len(parts) >= 2:
+        previous, last = parts[-2].lower(), parts[-1].lower()
+        if previous == last or previous.endswith(last):
+            parts.pop()
+    return " ".join(parts)
 
 
 def verified_session_lines(source: str) -> dict[str, tuple[int, str]]:
@@ -129,9 +150,11 @@ class CoachStore:
             session = CoachSession(lines=lines)
             self._sessions[sender] = session
             reply, proof = self._phrase_move(session, "predict_expiry", last_message="")
+            reply = with_reply_hint(reply)
             if proof:
                 reply += f"\nCoach phrasing: Nebius {proof['model']} ({proof['latencyMs'] / 1000:.2f}s)."
-            return reply + "\nSend \"sandbox\" to verify the boundary cases in a real Luxor VM."
+            return (f"{DEMO_NOTE}\n{reply}\n"
+                    "Send \"sandbox\" to verify the boundary cases in a real Luxor VM.")
 
     def handle(self, sender: str, message: str) -> str:
         with self._lock:
@@ -215,6 +238,7 @@ class CoachStore:
         except Exception:
             return template + "\n(Nebius phrasing unavailable; verified template used.)", None
         text = " ".join(text.split())
+        text = collapse_repeated_question(text)
         if not text or len(text) > 700 or any(token.lower() not in text.lower() for token in required):
             return template, None
         return text, proof
@@ -225,29 +249,29 @@ class CoachStore:
             if choice is None:
                 session.initial_status = "unclear"
                 session.stage = "retry_unclear"
-                return self._phrase_move(session, "retry_unclear", message)[0]
+                return with_reply_hint(self._phrase_move(session, "retry_unclear", message)[0])
             if choice is False:
                 session.initial_status = "initially correct"
                 session.stage = "fresh_case"
-                return self._phrase_move(session, "fresh_case", message)[0]
+                return with_reply_hint(self._phrase_move(session, "fresh_case", message)[0])
             session.initial_status = "incorrect"
             session.stage = "retry_equality"
-            return self._phrase_move(session, "retry_equality", message)[0]
+            return with_reply_hint(self._phrase_move(session, "retry_equality", message)[0])
         if session.stage == "retry_unclear":
             if choice is None:
-                return self._phrase_move(session, "retry_unclear", message)[0]
+                return with_reply_hint(self._phrase_move(session, "retry_unclear", message)[0])
             if choice is False:
                 session.initial_status = "clarified after an unclear answer"
                 session.stage = "fresh_case"
-                return self._phrase_move(session, "fresh_case", message)[0]
+                return with_reply_hint(self._phrase_move(session, "fresh_case", message)[0])
             session.initial_status = "incorrect"
             session.stage = "retry_equality"
-            return self._phrase_move(session, "retry_equality", message)[0]
+            return with_reply_hint(self._phrase_move(session, "retry_equality", message)[0])
         if session.stage == "retry_equality":
             session.retry_status = "correct" if choice is True else "unclear" if choice is None else "not yet corrected"
             session.initial_status = "corrected with hint" if choice is True else "not yet corrected"
             session.stage = "fresh_case"
-            return self._phrase_move(session, "fresh_case", message)[0]
+            return with_reply_hint(self._phrase_move(session, "fresh_case", message)[0])
         if session.stage == "fresh_case":
             session.fresh_status = "correct" if choice is False else "unclear" if choice is None else "incorrect"
             session.stage = "check_question"
