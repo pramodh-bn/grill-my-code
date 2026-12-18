@@ -81,8 +81,9 @@ class FetchInterviewTests(unittest.TestCase):
     def test_sandbox_command_runs_check_and_keeps_session(self):
         self.store.handle('sender-a', URL)
         reply = self.store.handle('sender-a', '@grillmycode sandbox')
-        self.assertIn('Luxor sandbox check at commit aaaaaaa: exit 0 in 4.2s.', reply)
-        self.assertIn('Command: python3 -m unittest discover -s tests -q', reply)
+        self.assertIn('Luxor sandbox check', reply)
+        self.assertIn('at commit aaaaaaa: exit 0 in 4.2s.', reply)
+        self.assertIn('**Command:** `python3 -m unittest discover -s tests -q`', reply)
         self.assertIn('OK', reply)
         self.assertEqual(self.sandbox_calls, [('example', 'repo', COMMIT, SOURCES)])
         self.assertIn('Score: 5/5', self.store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25'))

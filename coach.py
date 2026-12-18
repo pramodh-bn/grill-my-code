@@ -28,7 +28,7 @@ COACH_TTL_SECONDS = 3600
 COACH_MAX_SESSIONS = 500
 PROTOTYPE_DIR = Path(__file__).resolve().parent
 DEMO_NOTE = (
-    "Demo coach (dogfooding): this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
+    "**Demo coach (dogfooding):** this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
     "To interview your own code, send a public GitHub repository URL instead."
 )
 
@@ -36,7 +36,7 @@ DEMO_NOTE = (
 def with_reply_hint(text: str) -> str:
     if "yes or no" in text.lower():
         return text
-    return text + "\nReply yes or no, then explain."
+    return text + "\n\nReply yes or no, then explain."
 
 
 def collapse_repeated_question(text: str) -> str:
@@ -154,7 +154,7 @@ class CoachStore:
             reply = with_reply_hint(reply)
             if proof:
                 reply += f"\nCoach phrasing: Nebius {proof['model']} ({proof['latencyMs'] / 1000:.2f}s)."
-            return (f"{DEMO_NOTE}\n{reply}\n"
+            return (f"{DEMO_NOTE}\n\n{reply}\n\n"
                     "Send \"sandbox\" to verify the boundary cases in a real Luxor VM.")
 
     def handle(self, sender: str, message: str) -> str:
@@ -188,20 +188,20 @@ class CoachStore:
         grade = self._evidence(session, "grade")
         return {
             "predict_expiry": (
-                "Your session still exists. You submit at exactly 3,600 seconds. Does grading begin?\n"
-                f"Evidence: {grade}"
+                "**Question:** Your session still exists. You submit at exactly 3,600 seconds. Does grading begin?\n\n"
+                f"**Evidence:** {grade}"
             ),
             "retry_equality": (
-                f"Look at {grade}. What happens at equality? Does equality count as expired? "
+                f"Look at {grade}.\n\nWhat happens at equality? Does equality count as expired? "
                 "Start with yes or no, then explain."
             ),
             "retry_unclear": (
-                "Answer yes or no: at exactly 3,600 seconds, does grading begin?\n"
-                f"Evidence: {grade}"
+                "**Question:** Answer yes or no: at exactly 3,600 seconds, does grading begin?\n\n"
+                f"**Evidence:** {grade}"
             ),
             "fresh_case": (
-                "Now the session is only ten seconds old, but its ID is missing. Does grading begin?\n"
-                f"Evidence: {grade}"
+                "**Fresh case:** Now the session is only ten seconds old, but its ID is missing. Does grading begin?\n\n"
+                f"**Evidence:** {grade}"
             ),
         }
 
@@ -288,7 +288,7 @@ class CoachStore:
                        else "Unclear" if session.fresh_status == "unclear" else "Not quite")
             return (
                 f"{verdict}: when the ID is missing, `session is None` is true before elapsed is compared, "
-                f"so grading raises the expired error ({grade}).\n"
+                f"so grading raises the expired error ({grade}).\n\n"
                 "What would you check before predicting the result?"
             )
         if session.stage == "check_question":
@@ -306,10 +306,10 @@ class CoachStore:
         cleanup = self._evidence(session, "cleanup")
         retry = session.retry_status if session.retry_status != "not asked" else "not needed"
         return (
-            f"Debrief: initial prediction {session.initial_status}; equality retry {retry}; "
+            f"**Debrief:** initial prediction {session.initial_status}; equality retry {retry}; "
             f"fresh case (missing ID) {session.fresh_status}.\n"
-            f"Verified code: {grade} raises 'This interview has expired. Start a new one.' when the session is "
-            f"missing or elapsed >= 3,600 seconds; {cleanup} clears expired sessions on start.\n"
+            f"\n**Verified code:** {grade} raises 'This interview has expired. Start a new one.' when the session is "
+            f"missing or elapsed >= 3,600 seconds; {cleanup} clears expired sessions on start.\n\n"
             "Your explanations and design reflections are not auto-graded. "
             "Send \"coach\" to practice again, or a public GitHub repository URL for the five-question interview."
         )

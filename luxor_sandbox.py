@@ -106,18 +106,18 @@ def format_result(result: dict) -> str:
     where = ("on prototype server.py" if result.get("commit") == "local"
              else f"at commit {result['commit'][:7]}")
     lines = [
-        f"Luxor sandbox check {where}: {status} in {result['durationSeconds']}s.",
-        f"Command: {result['command']}",
+        f"**Luxor sandbox check** {where}: {status} in {result['durationSeconds']}s.",
+        f"**Command:** `{result['command']}`",
     ]
     if result.get("exitCode") in EXIT_REASONS:
-        lines.append("Reason: " + EXIT_REASONS[result["exitCode"]])
+        lines.append("**Reason:** " + EXIT_REASONS[result["exitCode"]])
     stdout = "\n".join(
         line for line in (result.get("stdout") or "").splitlines() if not line.startswith("GRILL_COMMAND: ")
     ).strip()
     stderr = (result.get("stderr") or "").strip()
     output = "\n".join(part for part in (stdout, stderr) if part)
     if output:
-        lines.append("Output: " + output[-500:].replace("\r", ""))
+        lines.append("**Output:**\n```\n" + output[-500:].replace("\r", "") + "\n```")
     return "\n".join(lines)
 
 

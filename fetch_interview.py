@@ -125,20 +125,20 @@ class InterviewStore:
         model_run = result.get("model_run") or {}
         if model_run:
             model_line = (
-                f"Model: {model_run.get('provider', 'Nebius')} {model_run.get('model', result.get('model'))} "
+                f"**Model:** {model_run.get('provider', 'Nebius')} {model_run.get('model', result.get('model'))} "
                 f"({model_run.get('latencyMs', 0) / 1000:.2f}s, "
                 f"{model_run.get('completionTokens', '?')} completion tokens)."
             )
         else:
-            model_line = f"Model: {result.get('model', 'unknown')}."
+            model_line = f"**Model:** {result.get('model', 'unknown')}."
         lines = [
-            f"Grill Me on My Code checked {url} at commit {result['commit'][:7]}.",
+            f"**Grill Me on My Code** checked {url} at commit `{result['commit'][:7]}`.",
             f"{model_line} Five source-verified questions in {result['seconds']['total']:.2f}s.",
             "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\" or send \"sandbox\" to run the pinned repository check in a Luxor Sandbox.",
         ]
         for index, item in enumerate(result["questions"], start=1):
             lines.append(f"{index}. {item['question']}\n   Evidence: {item['citation']}")
-        return "\n".join(lines)
+        return "\n\n".join(lines[:3]) + "\n\n" + "\n".join(lines[3:])
 
     def _grade(self, sender: str, session: Session, message: str) -> str:
         numbered = parse_numbered_answers(message, len(session.questions))
@@ -157,8 +157,8 @@ class InterviewStore:
             raise GateError("Pinned commit changed; cannot score.")
         graded = score_answers(session.questions, answers, latest_sources)
         lines = [
-            f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%}) "
-            f"for {session.owner}/{session.repo} at {session.commit[:7]}."
+            f"**Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%})** "
+            f"for {session.owner}/{session.repo} at `{session.commit[:7]}`."
         ]
         for index, (question, detail) in enumerate(zip(session.questions, graded["details"]), start=1):
             state = "surfaced" if detail["surfaced"] else "missing"
@@ -167,4 +167,4 @@ class InterviewStore:
             "Grading checks literal values on pinned source lines; free-text reasoning is not graded. "
             "Send another public GitHub repository URL to start a new interview."
         )
-        return "\n".join(lines)
+        return lines[0] + "\n\n" + "\n".join(lines[1:-1]) + "\n\n" + lines[-1]

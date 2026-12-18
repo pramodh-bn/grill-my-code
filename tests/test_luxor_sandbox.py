@@ -122,7 +122,8 @@ class LuxorSandboxTests(unittest.TestCase):
             'ran': True, 'command': 'auto-detected in Luxor VM', 'commit': 'a' * 40,
             'exitCode': 91, 'durationSeconds': 1.0, 'stdout': '', 'stderr': '',
         })
-        self.assertIn('Reason: download failed or the archive exceeded the 25 MB cap', capped)
+        self.assertIn('Reason:', capped)
+        self.assertIn('download failed or the archive exceeded the 25 MB cap', capped)
 
     def test_session_boundary_check_requires_key(self):
         with patch.dict(os.environ, {'LUXOR_API_KEY': ''}):

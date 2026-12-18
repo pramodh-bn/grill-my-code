@@ -52,7 +52,8 @@ class CoachTests(unittest.TestCase):
         self.assertIn('What happens at equality?', hint)
         self.assertIn('server.py:6', hint)
         self.assertNotIn('its ID is missing', hint)
-        self.assertIn('Luxor sandbox check on prototype server.py', hint)
+        self.assertIn('Luxor sandbox check', hint)
+        self.assertIn('on prototype server.py', hint)
         self.assertEqual(len(self.sandbox_calls), 1)
 
         fresh = self.store.handle('sender-a', 'Yes, equality counts as expired.')
@@ -99,7 +100,8 @@ class CoachTests(unittest.TestCase):
     def test_sandbox_command_runs_boundary_check_and_keeps_session(self):
         self.store.start('sender-a')
         reply = self.store.handle('sender-a', '@grillmycode sandbox')
-        self.assertIn('Luxor sandbox check on prototype server.py: exit 0 in 3.1s.', reply)
+        self.assertIn('Luxor sandbox check', reply)
+        self.assertIn('on prototype server.py: exit 0 in 3.1s.', reply)
         self.assertIn('at_3600: expired', reply)
         self.assertIn('The coach session continues.', reply)
         self.assertEqual(len(self.sandbox_calls), 1)

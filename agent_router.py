@@ -7,13 +7,13 @@ from coach import COACH_START_COMMANDS, CoachStore
 from fetch_interview import InterviewStore, PUBLIC_REPO, strip_mentions
 
 HELP_TEXT = (
-    "Copy and send one of these:\n"
+    "**Copy and send one of these:**\n\n"
     "1. Interview https://github.com/pramodh-bn/conversation-sparring\n"
     "   (or replace the link with any public GitHub repo URL for five source-verified questions)\n"
     "2. coach\n"
     "   (a short dogfooding demo on Grill Me on My Code's own prototype server.py, not your repository)\n"
     "3. coach evict\n"
-    "   (a second dogfooding branch: session store eviction at MAX_SESSIONS)\n"
+    "   (a second dogfooding branch: session store eviction at MAX_SESSIONS)\n\n"
     "After a question, reply yes or no then explain, or send numbered answers like \"1) 30 seconds\"."
 )
 
