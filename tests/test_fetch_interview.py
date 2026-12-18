@@ -47,8 +47,16 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertIn('(1.20s, 42 completion tokens)', reply)
         for index, item in enumerate(ITEMS, start=1):
             self.assertIn(f'{index}. {item["question"]}', reply)
-            self.assertIn(item['citation'], reply)
+            self.assertIn(f'{item["path"]}:{item["line"]}', reply)
+            self.assertNotIn(item['citation'], reply)
         self.assertIn('sandbox', reply)
+
+    def test_links_command_returns_clickable_citations_on_request(self):
+        self.store.handle('sender-a', URL)
+        reply = self.store.handle('sender-a', 'links')
+        self.assertIn('Source links at commit aaaaaaa', reply)
+        for item in ITEMS:
+            self.assertIn(item['citation'], reply)
 
     def test_numbered_answers_are_graded_after_pinned_recheck(self):
         self.store.handle('sender-a', URL)

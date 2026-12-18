@@ -26,6 +26,7 @@ START_HINT = (
     "https://github.com/pramodh-bn/conversation-sparring"
 )
 SANDBOX_COMMANDS = {"sandbox", "run sandbox", "run in sandbox", "run tests", "run the tests", "test", "run check"}
+LINKS_COMMANDS = {"links", "sources", "citations", "source links"}
 MENTION = re.compile(r"(?i)(?:^|\s)@\w+\b")
 LEADING_HANDLE = re.compile(r"(?i)^\s*grillmycode\b[\s,:-]*")
 ANSWER_MARK = re.compile(r"(?:^|\s)([1-9])\s*[\).:\-]\s+")
@@ -91,6 +92,8 @@ class InterviewStore:
                 return luxor_sandbox.format_result(
                     self._sandbox(session.owner, session.repo, session.commit, session.sources)
                 )
+            if clean.lower().strip(" .!") in LINKS_COMMANDS:
+                return self._links(session)
             return self._grade(sender, session, clean)
 
     def has_session(self, sender: str) -> bool:
@@ -131,14 +134,22 @@ class InterviewStore:
             )
         else:
             model_line = f"Model: {result.get('model', 'unknown')}."
+        scope = f"{owner}/{repo}" + (f"/{prefix}" if prefix else "")
         lines = [
-            f"Grill Me on My Code checked {url} at commit {result['commit'][:7]}.",
+            f"Grill Me on My Code checked {scope} at commit {result['commit'][:7]}.",
             f"{model_line} Five source-verified questions in {result['seconds']['total']:.2f}s.",
-            "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\" or send \"sandbox\" to run the pinned repository check in a Luxor Sandbox.",
+            "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\". Send \"links\" for clickable source links, "
+            "or \"sandbox\" to run the pinned repository check in a Luxor Sandbox.",
         ]
         for index, item in enumerate(result["questions"], start=1):
-            lines.append(f"{index}. {item['question']}\n   Evidence: {item['citation']}")
+            lines.append(f"{index}. {item['question']}\n   Evidence: {item['path']}:{item['line']}")
         return "\n\n".join(lines[:3]) + "\n\n" + "\n".join(lines[3:])
+
+    def _links(self, session: Session) -> str:
+        lines = [f"Source links at commit {session.commit[:7]}:"]
+        for index, question in enumerate(session.questions, start=1):
+            lines.append(f"{index}. {question.fact.path}:{question.fact.line}\n{question.url}")
+        return "\n\n".join(lines)
 
     def _grade(self, sender: str, session: Session, message: str) -> str:
         numbered = parse_numbered_answers(message, len(session.questions))
@@ -162,7 +173,7 @@ class InterviewStore:
         ]
         for index, (question, detail) in enumerate(zip(session.questions, graded["details"]), start=1):
             state = "surfaced" if detail["surfaced"] else "missing"
-            lines.append(f"{index}. {state}: expected {question.fact.value} — {question.url}")
+            lines.append(f"{index}. {state}: expected {question.fact.value} — {question.fact.path}:{question.fact.line}")
         lines.append(
             "Grading checks literal values on pinned source lines; free-text reasoning is not graded. "
             "Send another public GitHub repository URL to start a new interview."
