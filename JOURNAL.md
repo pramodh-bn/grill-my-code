@@ -229,6 +229,10 @@ Evidence lines now show the relative path plus a short is.gd link that redirects
 
 Removed the model/token/commit lines from the top of the five-question reply. The reply now starts with "5 questions on owner/repo.", lists each question with `path:line — short link`, and ends with one command line (`links · sandbox · proof`) plus a compact footer (`Nebius ... · 2.21s · commit f06aa89`). Full model, latency, token, commit, and scan details moved behind the `proof` command. Grading uses ✓/✗ lines. 101 tests pass.
 
+### No raw URLs in help or error text
+
+The help text example still contained a full GitHub URL, which ASI:One unfurled into a big card. Help now says `Interview <paste a public GitHub repo URL>` with no URL, and error messages no longer include `https://github.com/...` examples. Raw URLs appear only in the opt-in `links` command. Commit `86a7b7f`; agent restarted.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
