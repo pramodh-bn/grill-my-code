@@ -74,10 +74,16 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
     for index, item in enumerate(items, start=1):
         children.append({"type": "text", "value": f"{index}. {item['question']}", "style": "body"})
         children.append({"type": "text", "value": f"{item['path']}:{item['line']}", "style": "muted"})
+        children.append({
+            "type": "input", "name": f"q{index}", "kind": "text", "label": "Your answer",
+            "required": False, "placeholder": "Type your answer",
+        })
     children.append({"type": "divider"})
     children.append({
         "type": "group", "direction": "row", "gap": 8,
         "children": [
+            {"type": "button", "label": "Grade answers", "primary": True,
+             "action": {"selection": {"action": "grade"}}},
             {"type": "button", "label": "Source links", "action": {"selection": {"action": "links"}}},
             {"type": "button", "label": "Run sandbox", "action": {"selection": {"action": "sandbox"}}},
             {"type": "button", "label": "Proof", "action": {"selection": {"action": "proof"}}},
@@ -85,25 +91,10 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
     })
     children.append({
         "type": "text", "style": "muted",
-        "value": "Reply with numbered answers like \"1) 30 seconds 2) ...\"",
+        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\"",
     })
     payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
     return _card_metadata("custom", payload, card_id)
-
-
-def answers_form(items: list[dict], card_id: str) -> dict:
-    """Build a FormCard with one text input per question and a Grade submit button."""
-    fields = [
-        {"name": f"q{index}", "kind": "text", "label": f"{index}. {item['question']}",
-         "required": False, "placeholder": "Type your answer"}
-        for index, item in enumerate(items, start=1)
-    ]
-    payload = {
-        "title": "Answer the 5 questions",
-        "fields": fields,
-        "submit_cta": {"label": "Grade answers", "selection": {"action": "grade"}, "primary": True},
-    }
-    return _card_metadata("form", payload, card_id)
 
 
 def result_card(scope: str, rows: list[dict], card_id: str) -> dict:
@@ -242,12 +233,9 @@ class InterviewStore:
             lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}")
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         if self._cards:
-            cards = [
-                questions_card(scope, result["questions"], str(uuid4())),
-                answers_form(result["questions"], str(uuid4())),
-            ]
-            text = "Tap a button, fill the form, or reply with numbered answers."
-            return CardReply(text=text, cards=cards)
+            card = questions_card(scope, result["questions"], str(uuid4()))
+            text = "Fill the answer boxes, tap a button, or reply with numbered answers."
+            return CardReply(text=text, cards=[card])
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 
     def _links(self, session: Session) -> str:
@@ -278,8 +266,8 @@ class InterviewStore:
     def _grade(self, sender: str, session: Session, message: str) -> str:
         numbered = parse_numbered_answers(message, len(session.questions))
         if not numbered:
-            return ("Please reply with numbered answers, e.g. \"1) 30 seconds 2) ...\", "
-                    "or send \"sandbox\" to run the pinned repository check in a Luxor Sandbox.")
+            return ("Fill the answer boxes in the card and press Grade answers, "
+                    "or reply with numbered answers like \"1) 30 seconds 2) ...\".")
         answers = {session.questions[number - 1].fact.id: text for number, text in numbered.items()}
         del self._sessions[sender]
         if session.prefix:

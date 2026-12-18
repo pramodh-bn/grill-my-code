@@ -78,8 +78,8 @@ class FetchInterviewTests(unittest.TestCase):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
         self.assertIsInstance(reply, CardReply)
-        self.assertEqual(reply.text, 'Tap a button, fill the form, or reply with numbered answers.')
-        self.assertEqual(len(reply.cards), 2)
+        self.assertEqual(reply.text, 'Fill the answer boxes, tap a button, or reply with numbered answers.')
+        self.assertEqual(len(reply.cards), 1)
         card = reply.cards[0]
         self.assertEqual(card['card_kind'], 'custom')
         self.assertEqual(card['card_protocol_version'], '1')
@@ -91,16 +91,12 @@ class FetchInterviewTests(unittest.TestCase):
         values = [child.get('value', '') for child in root['children']]
         self.assertIn('1. Question 1?', values)
         self.assertIn('config.py:1', values)
+        inputs = [child['name'] for child in root['children'] if child['type'] == 'input']
+        self.assertEqual(inputs, ['q1', 'q2', 'q3', 'q4', 'q5'])
         actions = [button['action']['selection']['action']
                    for group in root['children'] if group['type'] == 'group'
                    for button in group['children']]
-        self.assertEqual(actions, ['links', 'sandbox', 'proof'])
-
-        form = reply.cards[1]
-        self.assertEqual(form['card_kind'], 'form')
-        form_payload = json.loads(form['card_payload'])
-        self.assertEqual([field['name'] for field in form_payload['fields']], ['q1', 'q2', 'q3', 'q4', 'q5'])
-        self.assertEqual(form_payload['submit_cta']['selection'], {'action': 'grade'})
+        self.assertEqual(actions, ['grade', 'links', 'sandbox', 'proof'])
 
     def test_grading_with_cards_returns_result_card(self):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES),
