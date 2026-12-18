@@ -221,6 +221,10 @@ Correction: ASI:One renders plain text and shows markdown markers literally (`**
 
 ASI:One auto-unfurls every GitHub URL into a large preview card, so five evidence links produced five big cards. Default replies now cite `path:line` at the pinned commit with no raw URLs (header names owner/repo without a link), and grading details use `path:line`. Sending `links` (or `sources`) during an interview returns the clickable GitHub links on request. Commit `1c0c160`; 100 tests pass; agent restarted.
 
+### Short citation links
+
+Evidence lines now show the relative path plus a short is.gd link that redirects to the GitHub blob page with the line fragment (`#L85`), e.g. `app/character.py:182 — https://is.gd/MGJ1tP`. Links are created in parallel with a 3s timeout and cached; if shortening fails the path is shown alone. `links` still returns the full GitHub URLs on request. 100 tests pass; agent restarted.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
