@@ -21,7 +21,7 @@ def repository_from_message(message: str) -> str:
     """Accept one public repository URL, rather than guessing a repository."""
     matches = PUBLIC_REPO.findall(message)
     if len(matches) != 1:
-        raise GateError("Send exactly one public GitHub repository URL, such as https://github.com/owner/repo.")
+        raise GateError("Send exactly one public GitHub repository URL.")
     return matches[0].rstrip("/").rstrip(".,;:!?)'\"")
 
 

@@ -48,7 +48,8 @@ class AgentRouterTests(unittest.TestCase):
     def test_unknown_message_returns_help_text(self):
         reply = self.router.handle('sender-a', 'hello')
         self.assertEqual(reply, HELP_TEXT)
-        self.assertIn('Interview https://github.com/pramodh-bn/conversation-sparring', reply)
+        self.assertIn('Interview <paste a public GitHub repo URL>', reply)
+        self.assertNotIn('https://', reply)
         self.assertIn('coach', reply)
         self.assertIn('not your repository', reply)
 

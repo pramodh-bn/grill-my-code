@@ -93,7 +93,7 @@ def parse_repo_scope(url: str) -> tuple[str, str, str]:
     """Accept owner/repo or owner/repo/tree/<branch>/<subdirectory>."""
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.netloc.lower() != "github.com" or parsed.query or parsed.fragment or parsed.params:
-        raise GateError("Enter a public https://github.com/owner/repo URL.")
+        raise GateError("Enter a public GitHub repository URL.")
     parts = [part for part in parsed.path.strip("/").split("/") if part]
     if len(parts) < 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", p) and p not in {".", ".."} for p in parts[:2]):
         raise GateError("Enter a repository URL with exactly an owner and repo name.")

@@ -25,8 +25,7 @@ from grill import (
 SESSION_TTL_SECONDS = 3600
 MAX_SESSIONS = 500
 START_HINT = (
-    "Send one public GitHub repository URL to get five source-verified interview questions, such as "
-    "https://github.com/pramodh-bn/conversation-sparring"
+    "Send one public GitHub repository URL to get five source-verified interview questions."
 )
 SANDBOX_COMMANDS = {"sandbox", "run sandbox", "run in sandbox", "run tests", "run the tests", "test", "run check"}
 LINKS_COMMANDS = {"links", "sources", "citations", "source links"}
