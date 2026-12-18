@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { GradeInterviewResponse, StartInterviewResponse } from '@/lib/interview/types'
 import { cn } from '@/lib/utils'
+import { CodeViewer } from './code-viewer'
 import { DemoBadge } from './demo-badge'
 import { SourceCitation } from './source-citation'
 
@@ -18,6 +19,7 @@ interface ResultsScreenProps {
 
 export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onChangeLens }: ResultsScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const [viewer, setViewer] = useState<{ path: string; line: number } | null>(null)
   const detailById = new Map(grade.details.map((d) => [d.questionId, d]))
   const percent = Math.round(grade.score * 100)
   const missed = session.questions
@@ -56,6 +58,13 @@ export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onC
           </Button>
           <Button size="lg" variant="outline" onClick={onChangeLens}>
             Change lens
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={() => setViewer({ path: session.questions[0].path, line: session.questions[0].line })}
+          >
+            Browse codebase
           </Button>
         </div>
       </section>
@@ -122,9 +131,13 @@ export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onC
           <ul className="flex flex-col gap-2 text-sm">
             {missed.map(({ question, detail }) => (
               <li key={question.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-mono text-foreground">
+                <button
+                  type="button"
+                  onClick={() => setViewer({ path: question.path, line: question.line })}
+                  className="rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
                   {question.path}:{question.line}
-                </span>
+                </button>
                 <a
                   href={detail?.citation.url ?? question.citation.url}
                   target="_blank"
@@ -149,6 +162,15 @@ export function ResultsScreen({ session, grade, answers, isDemo, onTryAgain, onC
             .
           </p>
         </section>
+      )}
+      {viewer && (
+        <CodeViewer
+          sessionId={session.sessionId}
+          commit={session.commit}
+          initialPath={viewer.path}
+          initialLine={viewer.line}
+          onClose={() => setViewer(null)}
+        />
       )}
     </div>
   )

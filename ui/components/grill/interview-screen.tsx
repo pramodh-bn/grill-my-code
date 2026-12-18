@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import type { InterviewApiError, StartInterviewResponse } from '@/lib/interview/types'
 import { cn } from '@/lib/utils'
 import { ErrorPanel } from './error-panel'
+import { CodeViewer } from './code-viewer'
+import { SandboxPanel } from './sandbox-panel'
 import { SourceCitation } from './source-citation'
 
 interface InterviewScreenProps {
@@ -28,6 +30,7 @@ export function InterviewScreen({
   onSubmit,
 }: InterviewScreenProps) {
   const [index, setIndex] = useState(0)
+  const [viewer, setViewer] = useState<{ path: string; line: number } | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
   const total = session.questions.length
@@ -114,6 +117,20 @@ export function InterviewScreen({
           isDemo={isDemo}
         />
 
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setViewer({ path: question.path, line: question.line })}
+          >
+            Browse scanned code
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Opens the pinned snapshot in the viewer with the cited line highlighted.
+          </span>
+        </div>
+
         {isReflection && (
           <p className="text-sm leading-relaxed text-muted-foreground">
             A design tradeoff can’t be scored from one literal source line. Use this to rehearse the follow-up
@@ -142,6 +159,8 @@ export function InterviewScreen({
           </p>
         </div>
       </section>
+
+      <SandboxPanel sessionId={session.sessionId} />
 
       {gradeError && <ErrorPanel error={gradeError} onRetry={onSubmit} />}
 
@@ -176,6 +195,15 @@ export function InterviewScreen({
       <p className="sr-only" aria-live="polite">
         {isGrading ? 'Grading your answers.' : ''}
       </p>
+      {viewer && (
+        <CodeViewer
+          sessionId={session.sessionId}
+          commit={session.commit}
+          initialPath={viewer.path}
+          initialLine={viewer.line}
+          onClose={() => setViewer(null)}
+        />
+      )}
     </div>
   )
 }

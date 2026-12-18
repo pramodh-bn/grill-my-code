@@ -75,6 +75,29 @@ class ServerTests(unittest.TestCase):
             httpd.server_close()
             worker.join(timeout=1)
 
+    def test_snapshot_files_and_file_content_are_scoped_to_session(self):
+        result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
+        with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})):
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'questionCount': 5})
+        listing = server.list_files(session['sessionId'])
+        self.assertEqual(listing['files'], [{'path': 'app/config.py', 'lines': 1, 'citedLines': [1]}])
+        content = server.read_file(session['sessionId'], 'app/config.py')
+        self.assertEqual(content['content'], SOURCE)
+        self.assertEqual(content['citedLines'], [1])
+        with self.assertRaises(ValueError):
+            server.read_file(session['sessionId'], '../.env')
+        with self.assertRaises(LookupError):
+            server.list_files('missing-session')
+
+    def test_sandbox_runs_pinned_check_for_session(self):
+        result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
+        fake = {'ran': True, 'command': 'python3 -m unittest', 'exitCode': 0, 'durationSeconds': 1.0}
+        with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})):
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'questionCount': 5})
+        with patch.object(server.luxor_sandbox, 'run_pinned_check', return_value=fake) as sandbox:
+            self.assertEqual(server.run_sandbox(session['sessionId']), fake)
+        sandbox.assert_called_once_with('example', 'public', COMMIT, {})
+
 
 if __name__ == '__main__':
     unittest.main()

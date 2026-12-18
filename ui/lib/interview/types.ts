@@ -72,6 +72,31 @@ export interface GradeInterviewResponse {
   details: GradeDetail[]
 }
 
+export interface SandboxResult {
+  ran: boolean
+  reason?: string
+  command?: string
+  exitCode?: number | null
+  ok?: boolean
+  timedOut?: boolean
+  durationSeconds?: number
+  stdout?: string
+  stderr?: string
+}
+
+export interface SnapshotFile {
+  path: string
+  lines: number
+  citedLines: number[]
+}
+
+export interface SnapshotFileContent {
+  path: string
+  commit: string
+  content: string
+  citedLines: number[]
+}
+
 export type GenerationStep = 'fetch' | 'scan' | 'select' | 'verify'
 
 export interface ProgressEvent {

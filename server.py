@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -13,6 +13,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from grill import Fact, GateError, Question, fetch_sources, parse_repo_scope, run_with_evidence, score_answers
+import luxor_sandbox
 
 SESSION_TTL = 60 * 60
 MAX_SESSIONS = 100
@@ -29,6 +30,7 @@ class Session:
     questions: tuple[Question, ...]
     created: float
     prefix: str = ""
+    sources: dict[str, str] = field(default_factory=dict)
 
 
 def error_for(exc: GateError) -> tuple[int, str]:
@@ -63,7 +65,7 @@ def start_interview(body: dict) -> dict:
                 del _sessions[key]
         if len(_sessions) >= MAX_SESSIONS:
             del _sessions[next(iter(_sessions))]
-        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix)
+        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix, sources)
     return {
         "sessionId": session_id,
         "commit": result["commit"],
@@ -103,21 +105,80 @@ def grade_interview(session_id: str, body: dict) -> dict:
                         for q, detail in zip(session.questions, result["details"])]}
 
 
+def run_sandbox(session_id: str) -> dict:
+    """Run the pinned repository check in a fresh Luxor Sandbox VM."""
+    session = _get_session(session_id)
+    return luxor_sandbox.run_pinned_check(session.owner, session.repo, session.commit, {})
+
+
+def _get_session(session_id: str) -> Session:
+    with _lock:
+        session = _sessions.get(session_id)
+    if session is None or monotonic() - session.created >= SESSION_TTL:
+        raise LookupError("This interview has expired. Start a new one.")
+    return session
+
+
+def list_files(session_id: str) -> dict:
+    """List the scanned snapshot files for the in-app codebase viewer."""
+    session = _get_session(session_id)
+    cited: dict[str, list[int]] = {}
+    for question in session.questions:
+        cited.setdefault(question.fact.path, []).append(question.fact.line)
+    files = [
+        {"path": path, "lines": len(content.splitlines()), "citedLines": sorted(set(cited.get(path, [])))}
+        for path, content in sorted(session.sources.items())
+    ]
+    return {"commit": session.commit, "files": files}
+
+
+def read_file(session_id: str, path: str) -> dict:
+    """Return one file from the pinned snapshot, with its cited lines."""
+    session = _get_session(session_id)
+    if path not in session.sources:
+        raise ValueError("That file is not part of this interview snapshot.")
+    cited = sorted({question.fact.line for question in session.questions if question.fact.path == path})
+    return {"path": path, "commit": session.commit, "content": session.sources[path], "citedLines": cited}
+
+
 class Handler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        parsed = urlsplit(self.path)
+        files = re.fullmatch(r"/api/interviews/([A-Za-z0-9_-]{20,100})/files", parsed.path)
+        single = re.fullmatch(r"/api/interviews/([A-Za-z0-9_-]{20,100})/file", parsed.path)
+        try:
+            if files:
+                self.send_json(200, list_files(files.group(1)))
+            elif single:
+                query = dict(part.split("=", 1) for part in parsed.query.split("&") if "=" in part)
+                from urllib.parse import unquote
+                self.send_json(200, read_file(single.group(1), unquote(query.get("path", ""))))
+            else:
+                self.send_json(404, {"code": "invalid_repo", "message": "Unknown endpoint."})
+        except LookupError as exc:
+            self.send_json(410, {"code": "session_expired", "message": str(exc)})
+        except ValueError as exc:
+            self.send_json(400, {"code": "invalid_repo", "message": str(exc)})
+
     def do_POST(self) -> None:
         path = urlsplit(self.path).path
         grade = re.fullmatch(r"/api/interviews/([A-Za-z0-9_-]{20,100})/grade", path)
-        if path != "/api/interviews" and grade is None:
+        sandbox = re.fullmatch(r"/api/interviews/([A-Za-z0-9_-]{20,100})/sandbox", path)
+        if path != "/api/interviews" and grade is None and sandbox is None:
             self.send_json(404, {"code": "invalid_repo", "message": "Unknown endpoint."})
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size < 1 or size > MAX_BODY or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
-                raise ValueError("Send a JSON request within 32 KB.")
-            body = json.loads(self.rfile.read(size))
-            if not isinstance(body, dict):
-                raise ValueError("Send a JSON object.")
-            result = grade_interview(grade.group(1), body) if grade else start_interview(body)
+            if sandbox and size == 0:
+                body = {}
+            else:
+                if size < 1 or size > MAX_BODY or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                    raise ValueError("Send a JSON request within 32 KB.")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError("Send a JSON object.")
+            result = (grade_interview(grade.group(1), body) if grade
+                      else run_sandbox(sandbox.group(1)) if sandbox else start_interview(body))
             self.send_json(200, result)
         except LookupError as exc:
             self.send_json(410, {"code": "session_expired", "message": str(exc)})

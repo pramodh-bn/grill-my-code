@@ -4,6 +4,9 @@ import {
   InterviewApiError,
   type GradeInterviewRequest,
   type GradeInterviewResponse,
+  type SandboxResult,
+  type SnapshotFile,
+  type SnapshotFileContent,
   type StartInterviewRequest,
   type StartInterviewResponse,
 } from './types'
@@ -43,4 +46,25 @@ export async function gradeInterview(request: GradeInterviewRequest, options: { 
     signal: options.signal,
   })
   return readJsonOrThrow<GradeInterviewResponse>(response)
+}
+
+export async function runSandbox(sessionId: string): Promise<SandboxResult> {
+  const response = await fetch(`/api/interviews/${encodeURIComponent(sessionId)}/sandbox`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  return readJsonOrThrow<SandboxResult>(response)
+}
+
+export async function listFiles(sessionId: string): Promise<{ commit: string; files: SnapshotFile[] }> {
+  const response = await fetch(`/api/interviews/${encodeURIComponent(sessionId)}/files`)
+  return readJsonOrThrow<{ commit: string; files: SnapshotFile[] }>(response)
+}
+
+export async function readFile(sessionId: string, path: string): Promise<SnapshotFileContent> {
+  const response = await fetch(
+    `/api/interviews/${encodeURIComponent(sessionId)}/file?path=${encodeURIComponent(path)}`,
+  )
+  return readJsonOrThrow<SnapshotFileContent>(response)
 }
