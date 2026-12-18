@@ -13,19 +13,21 @@ class LuxorSandboxTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(os.environ, {'LUXOR_API_KEY': key}):
                 self.assertIs(luxor_sandbox.configured(), expected)
 
-    def test_test_command_prefers_tests_dir(self):
-        self.assertEqual(luxor_sandbox.test_command({'tests/test_a.py': ''}),
-                         'python3 -m unittest discover -s tests -q')
-        self.assertEqual(luxor_sandbox.test_command({'app.py': ''}), 'python3 -m compileall -q .')
-        self.assertEqual(luxor_sandbox.test_command({'codex-rs/core/src/lib.rs': ''}), 'cargo test --quiet')
-        self.assertEqual(luxor_sandbox.test_command({'src/index.ts': ''}), 'npm test --if-present')
-        self.assertEqual(luxor_sandbox.test_command({'cmd/main.go': ''}), 'go test ./...')
-
-    def test_build_script_pins_commit_and_bounds_archive(self):
-        script = luxor_sandbox.build_script('owner', 'repo', 'a' * 40, 'python3 -m compileall -q .')
+    def test_build_pinned_script_detects_stacks_inside_vm(self):
+        script = luxor_sandbox.build_pinned_script('owner', 'repo', 'a' * 40)
         self.assertIn(f'https://codeload.github.com/owner/repo/tar.gz/{"a" * 40}', script)
-        self.assertIn('--max-filesize 5000000', script)
-        self.assertIn('timeout 25 python3 -m compileall -q .', script)
+        self.assertIn('--max-filesize 25000000', script)
+        self.assertIn("ls tests/*.py", script)
+        self.assertIn("python3 -m unittest discover -s tests -q", script)
+        self.assertIn("[ -f Cargo.toml ]", script)
+        self.assertIn("cargo test --quiet", script)
+        self.assertIn("[ -f package.json ]", script)
+        self.assertIn("npm test --if-present", script)
+        self.assertIn("[ -f go.mod ]", script)
+        self.assertIn("go test ./...", script)
+        self.assertIn("python3 -m compileall -q .", script)
+        self.assertIn("timeout 25 $CMD", script)
+        self.assertIn("GRILL_COMMAND: $CMD", script)
 
     def test_run_without_key_does_not_create_sandbox(self):
         with patch.dict(os.environ, {'LUXOR_API_KEY': ''}):
@@ -47,7 +49,11 @@ class LuxorSandboxTests(unittest.TestCase):
             def exec(self, *args, **kwargs):
                 calls['args'] = args
                 calls['kwargs'] = kwargs
-                return types.SimpleNamespace(exit_code=0, stdout_text='OK', stderr_text='')
+                return types.SimpleNamespace(
+                    exit_code=0,
+                    stdout_text='GRILL_COMMAND: python3 -m unittest discover -s tests -q\nOK',
+                    stderr_text='',
+                )
 
         class FakeSandbox:
             @staticmethod
@@ -63,6 +69,7 @@ class LuxorSandboxTests(unittest.TestCase):
             result = luxor_sandbox.run_pinned_check('owner', 'repo', 'a' * 40, {'tests/test_a.py': ''})
         self.assertTrue(result['ran'])
         self.assertEqual(result['exitCode'], 0)
+        self.assertEqual(result['command'], 'python3 -m unittest discover -s tests -q')
         self.assertTrue(calls['closed'])
         self.assertIn('codeload.github.com/owner/repo/tar.gz/' + 'a' * 40, calls['args'][2])
         passed = str(calls['args']) + str(calls['kwargs']) + str(calls['create'])
@@ -111,6 +118,11 @@ class LuxorSandboxTests(unittest.TestCase):
             'exitCode': 0, 'durationSeconds': 3.0, 'stdout': 'at_3600: expired', 'stderr': '',
         })
         self.assertIn('on prototype server.py: exit 0 in 3.0s', local)
+        capped = luxor_sandbox.format_result({
+            'ran': True, 'command': 'auto-detected in Luxor VM', 'commit': 'a' * 40,
+            'exitCode': 91, 'durationSeconds': 1.0, 'stdout': '', 'stderr': '',
+        })
+        self.assertIn('Reason: download failed or the archive exceeded the 25 MB cap', capped)
 
     def test_session_boundary_check_requires_key(self):
         with patch.dict(os.environ, {'LUXOR_API_KEY': ''}):

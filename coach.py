@@ -256,7 +256,8 @@ class CoachStore:
                 return with_reply_hint(self._phrase_move(session, "fresh_case", message)[0])
             session.initial_status = "incorrect"
             session.stage = "retry_equality"
-            return with_reply_hint(self._phrase_move(session, "retry_equality", message)[0])
+            reply = with_reply_hint(self._phrase_move(session, "retry_equality", message)[0])
+            return reply + self._auto_sandbox()
         if session.stage == "retry_unclear":
             if choice is None:
                 return with_reply_hint(self._phrase_move(session, "retry_unclear", message)[0])
@@ -306,12 +307,26 @@ class CoachStore:
             "Send \"coach\" to practice again, or a public GitHub repository URL for the five-question interview."
         )
 
-    def _run_sandbox(self, session: CoachSession) -> str:
+    def _prototype_files(self) -> dict[str, str]:
         files: dict[str, str] = {}
         for name in ("server.py", "grill.py"):
             path = PROTOTYPE_DIR / name
             if path.is_file():
                 files[name] = path.read_text(encoding="utf-8")
+        return files
+
+    def _auto_sandbox(self) -> str:
+        """After a wrong prediction, run the real boundary cases in Luxor automatically."""
+        files = self._prototype_files()
+        if "server.py" not in files:
+            return ""
+        result = self._sandbox(files)
+        if not result.get("ran"):
+            return ""
+        return "\n" + luxor_sandbox.format_result(result)
+
+    def _run_sandbox(self, session: CoachSession) -> str:
+        files = self._prototype_files()
         if "server.py" not in files:
             return "Luxor sandbox: not run (prototype server.py not found)."
         return luxor_sandbox.format_result(self._sandbox(files)) + "\nThe coach session continues."

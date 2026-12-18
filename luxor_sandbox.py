@@ -16,7 +16,15 @@ import zlib
 MAX_OUTPUT_CHARS = 1200
 SANDBOX_TIMEOUT_SECONDS = 60
 COMMAND_TIMEOUT_SECONDS = 25
-MAX_ARCHIVE_BYTES = 5_000_000
+MAX_ARCHIVE_BYTES = 25_000_000
+EXIT_REASONS = {
+    91: "download failed or the archive exceeded the 25 MB cap",
+    92: "archive extraction failed",
+    93: "repository directory was missing after extraction",
+    94: "no supported build or test command was detected",
+    124: "command timed out after 25 seconds",
+    127: "command was not found in the VM image",
+}
 
 
 def configured() -> bool:
@@ -24,28 +32,32 @@ def configured() -> bool:
     return os.environ.get("LUXOR_API_KEY", "").startswith(("lx_", "tk_"))
 
 
-def test_command(sources: dict[str, str]) -> str:
-    """Pick one supported check for the detected stack."""
-    paths = list(sources)
-    if any(path.startswith("tests/") and path.endswith(".py") for path in paths):
-        return "python3 -m unittest discover -s tests -q"
-    if any(path.endswith(".rs") for path in paths):
-        return "cargo test --quiet"
-    if any(path.endswith((".ts", ".tsx", ".js", ".jsx")) for path in paths):
-        return "npm test --if-present"
-    if any(path.endswith(".go") for path in paths):
-        return "go test ./..."
-    return "python3 -m compileall -q ."
-
-
-def build_script(owner: str, repo: str, commit: str, command: str) -> str:
+def build_pinned_script(owner: str, repo: str, commit: str) -> str:
+    """Detect the stack inside the VM from the extracted archive, then run one check."""
     return (
         "set -u\n"
         f"curl -fsSL --max-filesize {MAX_ARCHIVE_BYTES} -o /tmp/repo.tar.gz "
         f"https://codeload.github.com/{owner}/{repo}/tar.gz/{commit} || exit 91\n"
         "mkdir -p /tmp/repo && tar -xzf /tmp/repo.tar.gz -C /tmp/repo --strip-components=1 || exit 92\n"
         "cd /tmp/repo || exit 93\n"
-        f"timeout {COMMAND_TIMEOUT_SECONDS} {command}\n"
+        "if ls tests/*.py >/dev/null 2>&1; then\n"
+        "  CMD='python3 -m unittest discover -s tests -q'\n"
+        "elif ls test/*.py >/dev/null 2>&1; then\n"
+        "  CMD='python3 -m unittest discover -s test -q'\n"
+        "elif [ -f Cargo.toml ]; then\n"
+        "  CMD='cargo test --quiet'\n"
+        "elif [ -f package.json ]; then\n"
+        "  CMD='npm test --if-present'\n"
+        "elif [ -f go.mod ]; then\n"
+        "  CMD='go test ./...'\n"
+        "elif find . -maxdepth 4 -name '*.py' -print -quit | grep -q .; then\n"
+        "  CMD='python3 -m compileall -q .'\n"
+        "else\n"
+        "  echo GRILL_NO_COMMAND\n"
+        "  exit 94\n"
+        "fi\n"
+        "echo \"GRILL_COMMAND: $CMD\"\n"
+        f"timeout {COMMAND_TIMEOUT_SECONDS} $CMD\n"
     )
 
 
@@ -57,20 +69,24 @@ def run_pinned_check(owner: str, repo: str, commit: str, sources: dict[str, str]
         from luxor_ai import CommandTimeoutError, Sandbox
     except Exception as exc:
         return {"ran": False, "reason": f"Luxor SDK is unavailable: {exc}"}
-    command = test_command(sources)
-    script = build_script(owner, repo, commit, command)
+    script = build_pinned_script(owner, repo, commit)
     started = monotonic()
     try:
         with Sandbox.create(name="grill-check", cpu_cores=2, memory_mb=4096) as sb:
             result = sb.exec("bash", "-lc", script, timeout=SANDBOX_TIMEOUT_SECONDS)
     except CommandTimeoutError:
         return {
-            "ran": True, "command": command, "commit": commit, "exitCode": None, "timedOut": True,
+            "ran": True, "command": "auto-detected in Luxor VM", "commit": commit, "exitCode": None, "timedOut": True,
             "durationSeconds": round(monotonic() - started, 2), "stdout": "",
             "stderr": f"Luxor command exceeded {SANDBOX_TIMEOUT_SECONDS}s.",
         }
     except Exception as exc:
         return {"ran": False, "reason": f"Luxor sandbox failed: {exc}"}
+    stdout = (getattr(result, "stdout_text", "") or "")[-MAX_OUTPUT_CHARS:]
+    command = "auto-detected in Luxor VM"
+    for line in stdout.splitlines():
+        if line.startswith("GRILL_COMMAND: "):
+            command = line[len("GRILL_COMMAND: "):].strip()
     return {
         "ran": True,
         "command": command,
@@ -78,7 +94,7 @@ def run_pinned_check(owner: str, repo: str, commit: str, sources: dict[str, str]
         "exitCode": result.exit_code,
         "ok": result.exit_code == 0,
         "durationSeconds": round(monotonic() - started, 2),
-        "stdout": (getattr(result, "stdout_text", "") or "")[-MAX_OUTPUT_CHARS:],
+        "stdout": stdout,
         "stderr": (getattr(result, "stderr_text", "") or "")[-MAX_OUTPUT_CHARS:],
     }
 
@@ -93,7 +109,13 @@ def format_result(result: dict) -> str:
         f"Luxor sandbox check {where}: {status} in {result['durationSeconds']}s.",
         f"Command: {result['command']}",
     ]
-    output = (result.get("stdout") or "").strip() or (result.get("stderr") or "").strip()
+    if result.get("exitCode") in EXIT_REASONS:
+        lines.append("Reason: " + EXIT_REASONS[result["exitCode"]])
+    stdout = "\n".join(
+        line for line in (result.get("stdout") or "").splitlines() if not line.startswith("GRILL_COMMAND: ")
+    ).strip()
+    stderr = (result.get("stderr") or "").strip()
+    output = "\n".join(part for part in (stdout, stderr) if part)
     if output:
         lines.append("Output: " + output[-500:].replace("\r", ""))
     return "\n".join(lines)

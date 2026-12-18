@@ -51,7 +51,9 @@ class CoachTests(unittest.TestCase):
         hint = self.store.handle('sender-a', 'Yes. I thought it expired only after the hour was over.')
         self.assertIn('What happens at equality?', hint)
         self.assertIn('server.py:6', hint)
-        self.assertNotIn('missing', hint)
+        self.assertNotIn('its ID is missing', hint)
+        self.assertIn('Luxor sandbox check on prototype server.py', hint)
+        self.assertEqual(len(self.sandbox_calls), 1)
 
         fresh = self.store.handle('sender-a', 'Yes, equality counts as expired.')
         self.assertIn('only ten seconds old, but its ID is missing. Does grading begin?', fresh)
