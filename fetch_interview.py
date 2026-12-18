@@ -198,17 +198,11 @@ class InterviewStore:
         for index, item in enumerate(result["questions"], start=1):
             lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}")
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
-        meta = ""
-        if model_run:
-            meta = (f"\n\n{model_run.get('provider', '')} {model_run.get('model', result.get('model'))} · "
-                    f"{model_run.get('latencyMs', 0) / 1000:.2f}s · commit {result['commit'][:7]}")
-        elif result.get("model"):
-            meta = f"\n\n{result['model']} · commit {result['commit'][:7]}"
         if self._cards:
             metadata = questions_card(scope, result["questions"], str(uuid4()))
-            text = f"5 questions on {scope}. Tap a button or reply with numbered answers." + meta
+            text = f"5 questions on {scope}. Tap a button or reply with numbered answers."
             return CardReply(text=text, metadata=metadata)
-        return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer + meta
+        return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 
     def _links(self, session: Session) -> str:
         urls = [question.url for question in session.questions]

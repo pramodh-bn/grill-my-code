@@ -116,7 +116,8 @@ class CoachTests(unittest.TestCase):
         store = CoachStore(phrase_fn=lambda prompt: (custom, proof), source_reader=lambda: SOURCE)
         reply = store.start('sender-a')
         self.assertIn(custom, reply)
-        self.assertIn('Coach phrasing: Nebius served/model (0.80s).', reply)
+        self.assertNotIn('Coach phrasing', reply)
+        self.assertNotIn('served/model', reply)
 
         bad = CoachStore(phrase_fn=lambda prompt: ('hello there', proof), source_reader=lambda: SOURCE)
         reply = bad.start('sender-a')

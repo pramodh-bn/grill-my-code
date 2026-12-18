@@ -152,8 +152,6 @@ class CoachStore:
             self._sessions[sender] = session
             reply, proof = self._phrase_move(session, "predict_expiry", last_message="")
             reply = with_reply_hint(reply)
-            if proof:
-                reply += f"\nCoach phrasing: Nebius {proof['model']} ({proof['latencyMs'] / 1000:.2f}s)."
             return (f"{DEMO_NOTE}\n\n{reply}\n\n"
                     "Send \"sandbox\" to verify the boundary cases in a real Luxor VM.")
 

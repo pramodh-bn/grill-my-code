@@ -47,8 +47,9 @@ class FetchInterviewTests(unittest.TestCase):
     def test_start_returns_five_questions_with_nebius_proof(self):
         reply = self.store.handle('sender-a', f'Interview {URL}')
         self.assertIn('5 questions on example/repo.', reply)
-        self.assertIn('Nebius Token Factory served/model', reply)
-        self.assertIn('1.20s', reply)
+        self.assertNotIn('Nebius', reply)
+        self.assertNotIn('served/model', reply)
+        self.assertNotIn('commit', reply)
         self.assertNotIn('completion tokens', reply)
         for index, item in enumerate(ITEMS, start=1):
             self.assertIn(f'{index}. {item["question"]}', reply)

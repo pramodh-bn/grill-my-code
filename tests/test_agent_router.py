@@ -66,7 +66,7 @@ class AgentRouterTests(unittest.TestCase):
     def test_url_routes_to_five_question_interview_and_grades(self):
         reply = self.router.handle('sender-a', f'Interview {URL}')
         self.assertIn('5 questions on example/repo.', reply)
-        self.assertIn('Nebius Token Factory served/model', reply)
+        self.assertNotIn('Nebius', reply)
         graded = self.router.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', graded)
         self.assertEqual(self.fetches, [('example', 'repo', COMMIT)])
