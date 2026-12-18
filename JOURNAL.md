@@ -175,4 +175,4 @@ Luxor emitted a `RESTRICTED_NETWORK` sandbox warning, which is expected on event
 
 ### Public GitHub repository
 
-The workspace was initialized as a Git repository and pushed publicly to `https://github.com/pramodh-bn/grill-me-on-my-code` (branch `main`, commit `10491158bd4f1bea5a2f0436a9eea2d0efcc51ee`). `.env`, virtual environments, `.codex/`, logs, and ZIP archives are ignored; a staged-content scan found no real credentials, and the published tree returns 404 for `.env`.
+The workspace was initialized as a Git repository and pushed publicly to `https://github.com/pramodh-bn/grill-my-code` (branch `main`). An earlier push went to the duplicate `grill-me-on-my-code` repository; origin now points at `grill-my-code`. `.env`, virtual environments, `.codex/`, logs, and ZIP archives are ignored; a staged-content scan found no real credentials, and the published tree returns 404 for `.env`.
