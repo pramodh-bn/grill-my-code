@@ -210,3 +210,7 @@ The pinned check now detects the stack inside the VM after extracting the archiv
 ### Loop hardening
 
 Feedback that the coach felt stuck in a loop. Two causes: answers without a leading yes/no (like "Equality counts") stayed "Still unclear" forever in the retry stages, and zero-width characters around an ASI:One @mention could break answer parsing. `read_choice` now normalizes zero-width characters, strips leading punctuation, accepts yeah/yep/nope and "equality counts" style affirmations, and still rejects uncertainty ("no idea", "maybe", "not sure"). Both coaches now move on after a second unclear answer instead of re-asking forever, and `strip_mentions` strips zero-width characters and leading punctuation. The agent also logs each received chat message to `agent-run.local` for diagnosis. 99 tests pass; agent restarted.
+
+### Markdown formatting
+
+ASI:One follows markdown rules where single newlines collapse into spaces, so earlier replies rendered as a wall of text. Replies now use markdown: blank lines between blocks, bold labels, numbered question lists, code spans, and fenced output blocks for Luxor results. Commit `9145125`; agent restarted.
