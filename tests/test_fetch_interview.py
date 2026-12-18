@@ -33,6 +33,7 @@ class FetchInterviewTests(unittest.TestCase):
             run_fn=lambda url: (RESULT, SOURCES),
             fetch_fn=fake_fetch,
             sandbox_fn=self.fake_sandbox,
+            shorten_fn=lambda url: 'https://is.gd/test',
         )
 
     def fake_sandbox(self, owner, repo, commit, sources):
@@ -49,6 +50,7 @@ class FetchInterviewTests(unittest.TestCase):
             self.assertIn(f'{index}. {item["question"]}', reply)
             self.assertIn(f'{item["path"]}:{item["line"]}', reply)
             self.assertNotIn(item['citation'], reply)
+            self.assertIn('https://is.gd/test', reply)
         self.assertIn('sandbox', reply)
 
     def test_links_command_returns_clickable_citations_on_request(self):

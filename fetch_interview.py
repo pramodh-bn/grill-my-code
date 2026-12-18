@@ -8,10 +8,13 @@ for a Luxor Sandbox check of the pinned repository.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import re
 import threading
 import time
 from dataclasses import dataclass, field
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 import luxor_sandbox
 from fetch_job import PUBLIC_REPO, repository_from_message
@@ -27,6 +30,24 @@ START_HINT = (
 )
 SANDBOX_COMMANDS = {"sandbox", "run sandbox", "run in sandbox", "run tests", "run the tests", "test", "run check"}
 LINKS_COMMANDS = {"links", "sources", "citations", "source links"}
+SHORTENER = "https://is.gd/create.php?format=simple&url="
+_short_cache: dict[str, str] = {}
+
+
+def shorten(url: str) -> str:
+    """Return a short link that redirects to the GitHub blob line, or '' on failure."""
+    if url in _short_cache:
+        return _short_cache[url]
+    try:
+        request = Request(SHORTENER + quote(url, safe=""), headers={"User-Agent": "grill-me-on-my-code/0.1"})
+        with urlopen(request, timeout=3) as response:
+            short = response.read(200).decode("utf-8", "replace").strip()
+        if short.startswith("https://is.gd/"):
+            _short_cache[url] = short
+            return short
+    except Exception:
+        pass
+    return ""
 MENTION = re.compile(r"(?i)(?:^|\s)@\w+\b")
 LEADING_HANDLE = re.compile(r"(?i)^\s*grillmycode\b[\s,:-]*")
 ANSWER_MARK = re.compile(r"(?:^|\s)([1-9])\s*[\).:\-]\s+")
@@ -69,12 +90,13 @@ class InterviewStore:
     """In-memory per-sender interview state for the mailbox agent."""
 
     def __init__(self, *, ttl_seconds: float = SESSION_TTL_SECONDS, max_sessions: int = MAX_SESSIONS,
-                 run_fn=run_with_evidence, fetch_fn=fetch_sources, sandbox_fn=None):
+                 run_fn=run_with_evidence, fetch_fn=fetch_sources, sandbox_fn=None, shorten_fn=shorten):
         self._ttl = ttl_seconds
         self._max = max_sessions
         self._run = run_fn
         self._fetch = fetch_fn
         self._sandbox = sandbox_fn or luxor_sandbox.run_pinned_check
+        self._shorten = shorten_fn
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
@@ -138,11 +160,14 @@ class InterviewStore:
         lines = [
             f"Grill Me on My Code checked {scope} at commit {result['commit'][:7]}.",
             f"{model_line} Five source-verified questions in {result['seconds']['total']:.2f}s.",
-            "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\". Send \"links\" for clickable source links, "
-            "or \"sandbox\" to run the pinned repository check in a Luxor Sandbox.",
+            "Reply with numbered answers, e.g. \"1) 30 seconds 2) ...\". Each Evidence line has a short link to the highlighted line. "
+            "Send \"links\" for full GitHub links, or \"sandbox\" for a Luxor Sandbox check.",
         ]
-        for index, item in enumerate(result["questions"], start=1):
-            lines.append(f"{index}. {item['question']}\n   Evidence: {item['path']}:{item['line']}")
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            shorts = list(pool.map(self._shorten, [item["citation"] for item in result["questions"]]))
+        for index, (item, short) in enumerate(zip(result["questions"], shorts), start=1):
+            link = f" — {short}" if short else ""
+            lines.append(f"{index}. {item['question']}\n   Evidence: {item['path']}:{item['line']}{link}")
         return "\n\n".join(lines[:3]) + "\n\n" + "\n".join(lines[3:])
 
     def _links(self, session: Session) -> str:
