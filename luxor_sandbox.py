@@ -15,14 +15,16 @@ from time import monotonic
 import zlib
 
 MAX_OUTPUT_CHARS = 1200
-SANDBOX_TIMEOUT_SECONDS = 60
+SANDBOX_TIMEOUT_SECONDS = 90
 COMMAND_TIMEOUT_SECONDS = 25
+INSTALL_TIMEOUT_SECONDS = 45
 MAX_ARCHIVE_BYTES = 25_000_000
 EXIT_REASONS = {
     91: "download failed or the archive exceeded the 25 MB cap",
     92: "archive extraction failed",
     93: "repository directory was missing after extraction",
     94: "no supported build or test command was detected",
+    95: "dependency install from requirements.txt failed or timed out",
     124: "command timed out after 25 seconds",
     127: "command was not found in the VM image",
 }
@@ -41,10 +43,21 @@ def build_pinned_script(owner: str, repo: str, commit: str) -> str:
         f"https://codeload.github.com/{owner}/{repo}/tar.gz/{commit} || exit 91\n"
         "mkdir -p /tmp/repo && tar -xzf /tmp/repo.tar.gz -C /tmp/repo --strip-components=1 || exit 92\n"
         "cd /tmp/repo || exit 93\n"
+        "if [ -f requirements.txt ]; then\n"
+        "  echo 'GRILL_INSTALL: pip install -r requirements.txt'\n"
+        f"  timeout {INSTALL_TIMEOUT_SECONDS} python3 -m pip install -q -r requirements.txt || exit 95\n"
+        "fi\n"
         "if ls tests/*.py >/dev/null 2>&1; then\n"
-        "  CMD='python3 -m unittest discover -s tests -q'\n"
+        "  TESTDIR=tests\n"
         "elif ls test/*.py >/dev/null 2>&1; then\n"
-        "  CMD='python3 -m unittest discover -s test -q'\n"
+        "  TESTDIR=test\n"
+        "fi\n"
+        "if [ -n \"${TESTDIR:-}\" ]; then\n"
+        "  if python3 -m pytest --version >/dev/null 2>&1; then\n"
+        "    CMD='python3 -m pytest -q'\n"
+        "  else\n"
+        "    CMD=\"python3 -m unittest discover -s $TESTDIR -q\"\n"
+        "  fi\n"
         "elif [ -f Cargo.toml ]; then\n"
         "  CMD='cargo test --quiet'\n"
         "elif [ -f package.json ]; then\n"

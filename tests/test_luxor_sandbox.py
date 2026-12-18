@@ -18,7 +18,9 @@ class LuxorSandboxTests(unittest.TestCase):
         self.assertIn(f'https://codeload.github.com/owner/repo/tar.gz/{"a" * 40}', script)
         self.assertIn('--max-filesize 25000000', script)
         self.assertIn("ls tests/*.py", script)
-        self.assertIn("python3 -m unittest discover -s tests -q", script)
+        self.assertIn("python3 -m unittest discover -s $TESTDIR -q", script)
+        self.assertIn("python3 -m pytest --version", script)
+        self.assertIn("CMD='python3 -m pytest -q'", script)
         self.assertIn("[ -f Cargo.toml ]", script)
         self.assertIn("cargo test --quiet", script)
         self.assertIn("[ -f package.json ]", script)
@@ -28,6 +30,8 @@ class LuxorSandboxTests(unittest.TestCase):
         self.assertIn("python3 -m compileall -q .", script)
         self.assertIn("timeout 25 $CMD", script)
         self.assertIn("GRILL_COMMAND: $CMD", script)
+        self.assertIn("[ -f requirements.txt ]", script)
+        self.assertIn("pip install -q -r requirements.txt || exit 95", script)
 
     def test_run_without_key_does_not_create_sandbox(self):
         with patch.dict(os.environ, {'LUXOR_API_KEY': ''}):
@@ -123,6 +127,8 @@ class LuxorSandboxTests(unittest.TestCase):
             'exitCode': 91, 'durationSeconds': 1.0, 'stdout': '', 'stderr': '',
         })
         self.assertIn('download failed or the archive exceeded the 25 MB cap', capped)
+        self.assertIn('dependency install from requirements.txt failed or timed out',
+                      luxor_sandbox.EXIT_REASONS[95])
 
     def test_session_boundary_check_requires_key(self):
         with patch.dict(os.environ, {'LUXOR_API_KEY': ''}):

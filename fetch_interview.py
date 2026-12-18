@@ -205,7 +205,7 @@ class InterviewStore:
 
     def _prune(self) -> None:
         now = time.monotonic()
-        for key in [k for k, s in self._sessions.items() if now - s.updated > self._ttl]:
+        for key in [k for k, s in self._sessions.items() if now - s.updated >= self._ttl]:
             del self._sessions[key]
         while len(self._sessions) >= self._max:
             oldest = min(self._sessions, key=lambda k: self._sessions[k].updated)
