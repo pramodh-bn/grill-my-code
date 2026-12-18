@@ -2,10 +2,10 @@
 
 Deadline: **Sun Dec 20, 11:59 PM PST / Mon Dec 21, 2:59 AM ET / Mon Dec 21, 04:59 UTC**. Submissions are open from the HackerSquad dashboard.
 
-## Project description (152 characters, limit 180)
+## Project description (163 characters, limit 180)
 
 ```
-Grill Me on My Code: paste a public repo, get five cited questions, graded answers, a branch coach, and real sandbox checks. Built with Fireworks Nexus.
+Grill Me on My Code is a fast onramp to any public repo: five cited questions, graded answers, a branch coach, and real sandbox checks. Built with Fireworks Nexus.
 ```
 
 ## Links
@@ -28,8 +28,8 @@ Grill Me on My Code: paste a public repo, get five cited questions, graded answe
 
 ## Demo video script (human speaker; no AI voiceover)
 
-1. **The problem.** After a 24-hour AI-assisted build, a HackerRank AI interview asked about tolerances, missing-data defaults, and who reviews warnings in code my agents wrote, and I could not explain it. Builders ship code they cannot defend.
-2. **Walkthrough.** I built Grill Me on My Code with Codex CLI routed through Fireworks Nexus (`nexus codex on`, Nexus Auto). A public GitHub repo is pinned to a commit, scanned locally for settings and defaults, and the model phrases five questions; Python verifies every cited line. The ASI:One agent presents them as an interactive card, grades numbered answers or form inputs, and runs a branch coach plus real Luxor sandbox checks.
+1. **The problem.** I could not explain the code the AI wrote for me. I needed a fast code dive to get back up to speed on what had actually been done. That is the gap: shipping with AI is fast, but understanding the result is slow.
+2. **Walkthrough.** Grill Me on My Code is an onramp to a codebase as fast as possible. The first cut is fact-based configuration numbers: a public GitHub repo is pinned to a commit, scanned locally for settings and defaults, and the model phrases five questions; Python verifies every cited line. The coach then moves to behavior: predict a branch, get a hint, handle a fresh case without one, and verify in a real Luxor sandbox. Built with Codex CLI routed through Fireworks Nexus (`nexus codex on`, Nexus Auto).
 3. **Working demo.** Send `https://github.com/pramodh-bn/conversation-sparring` to `@grillmycode` in ASI:One, fill the answer boxes or reply `1) 30 seconds 2) ...`, show the result card, then send `coach` and answer wrong to show the hint and real Luxor sandbox output. CLI alternative: `uv run --env-file .env python grill.py https://github.com/pramodh-bn/conversation-sparring --interview`.
 4. **Favorite Nexus feature.** "My favorite feature about Fireworks Nexus is Nexus Auto: I ran `nexus codex on`, kept working in the same CLI, and 420 calls in one session were routed across fast models without configuring a provider."
 

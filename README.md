@@ -109,5 +109,5 @@ The local API uses in-memory sessions and a loopback bind, so this is a **local 
 
 ## Fireworks Nexus (Ultra-fast Buildathon)
 
-The Fireworks Buildathon path uses Fireworks Nexus for the coding agent (`nexus codex on`, Nexus Auto) and can also use the Fireworks router at runtime: set `GRILL_MODEL_PROVIDER=fireworks` with `FIREWORKS_API_KEY`; the default router is `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` (verified live: five verified questions in 1.255s on `conversation-sparring`). See [NEXUS_SUBMISSION.md](NEXUS_SUBMISSION.md) for the 152-character description, Nexus proof steps, and the demo video script.
+The Fireworks Buildathon path uses Fireworks Nexus for the coding agent (`nexus codex on`, Nexus Auto) and can also use the Fireworks router at runtime: set `GRILL_MODEL_PROVIDER=fireworks` with `FIREWORKS_API_KEY`; the default router is `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast` (verified live: five verified questions in 1.255s on `conversation-sparring`). See [NEXUS_SUBMISSION.md](NEXUS_SUBMISSION.md) for the 163-character description, Nexus proof steps, and the demo video script.
 
