@@ -241,6 +241,8 @@ ASI:One unfurls any URL (including is.gd short links) into a large card and the 
 
 Five-question replies now send a CustomCard via `MetadataContent` (`card_kind: custom`): a section titled "5 questions on owner/repo" with each question, a muted `path:line`, a divider, a row of buttons (Source links, Run sandbox, Proof) whose selections carry `{"action": ...}`, and a reply hint. `on_chat` extracts `CardResponse` selections (or legacy JSON text) and routes the action to the interview store. Payload validated against `CustomCardPayload`; 102 tests pass; agent restarted. Next: confirm how ASI:One renders the card.
 
+Live card test on `pramodh-bn/grill-my-code`: the card rendered and the "Run sandbox" button routed correctly. The pinned Luxor check ran the repo's own unittest suite in the VM: 102 tests passed, exit 0 in 1.97s. The raw log confused the builder, so pinned sandbox results are now summarized in plain language ("Luxor sandbox check passed: ran 102 repository tests in a fresh VM (1.97s, exit 0, at commit a3dcb26).") with HTTP access-log lines and separators stripped. Commit `9475fa9`.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
