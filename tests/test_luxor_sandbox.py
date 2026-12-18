@@ -17,6 +17,9 @@ class LuxorSandboxTests(unittest.TestCase):
         self.assertEqual(luxor_sandbox.test_command({'tests/test_a.py': ''}),
                          'python3 -m unittest discover -s tests -q')
         self.assertEqual(luxor_sandbox.test_command({'app.py': ''}), 'python3 -m compileall -q .')
+        self.assertEqual(luxor_sandbox.test_command({'codex-rs/core/src/lib.rs': ''}), 'cargo test --quiet')
+        self.assertEqual(luxor_sandbox.test_command({'src/index.ts': ''}), 'npm test --if-present')
+        self.assertEqual(luxor_sandbox.test_command({'cmd/main.go': ''}), 'go test ./...')
 
     def test_build_script_pins_commit_and_bounds_archive(self):
         script = luxor_sandbox.build_script('owner', 'repo', 'a' * 40, 'python3 -m compileall -q .')

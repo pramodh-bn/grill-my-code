@@ -3,7 +3,9 @@ from unittest.mock import patch
 from io import BytesIO
 from urllib.error import HTTPError
 
-from grill import Fact, GateError, Question, ask_fireworks, ask_nebius, interview_cli, find_candidates, http_error_detail, parse_question_reply, run, score_answers, verify_fact
+from grill import (Fact, GateError, Question, ask_fireworks, ask_nebius, fetch_sources, find_candidates,
+                   http_error_detail, interview_cli, is_code_file, non_code_lines, parse_question_reply,
+                   parse_repo_scope, run, score_answers, select_files, verify_fact)
 
 
 class FactVerifierTests(unittest.TestCase):
@@ -280,4 +282,96 @@ class UrlTests(unittest.TestCase):
         for url in ("https://github.com/a/b?tab=readme", "https://github.com/a/b#secret"):
             with self.subTest(url=url), self.assertRaises(GateError):
                 parse_repo_url(url)
+
+    def test_repo_scope_accepts_subdirectory_tree_url(self):
+        self.assertEqual(parse_repo_scope("https://github.com/openai/codex"),
+                         ("openai", "codex", ""))
+        self.assertEqual(parse_repo_scope("https://github.com/openai/codex/tree/main/codex-rs/core"),
+                         ("openai", "codex", "codex-rs/core"))
+        for url in ("https://github.com/a/b/blob/main/x.py",
+                    "https://github.com/a/b/tree/main",
+                    "https://github.com/a/b/tree/main/../x"):
+            with self.subTest(url=url), self.assertRaises(GateError):
+                parse_repo_scope(url)
+
+
+class RepoSelectionTests(unittest.TestCase):
+    def test_excludes_generated_vendor_and_test_files(self):
+        for path in (".github/scripts/release.py", "dist/app.js", "vendor/x.go", "tests/test_a.py",
+                     "src/a.min.js", "src/a.test.ts", "src/a_tests.rs", "src/a_test.go", "node_modules/x.js"):
+            with self.subTest(path=path):
+                self.assertFalse(is_code_file({"path": path, "type": "blob", "size": 100}))
+        for path in ("codex-rs/core/src/config.rs", "app/session.py", "src/index.ts", "cmd/main.go"):
+            with self.subTest(path=path):
+                self.assertTrue(is_code_file({"path": path, "type": "blob", "size": 100}))
+
+    def test_ranking_prefers_core_and_spreads_across_packages(self):
+        files = [
+            {"path": "scripts/tool.py", "type": "blob", "size": 100},
+            {"path": "codex-rs/alpha/src/config.rs", "type": "blob", "size": 100},
+            {"path": "codex-rs/alpha/src/other.rs", "type": "blob", "size": 100},
+            {"path": "codex-rs/alpha/src/third.rs", "type": "blob", "size": 100},
+            {"path": "codex-rs/alpha/src/fourth.rs", "type": "blob", "size": 100},
+            {"path": "codex-rs/beta/src/client.rs", "type": "blob", "size": 100},
+            {"path": "codex-rs/beta/src/config_fixture.rs", "type": "blob", "size": 100},
+        ]
+        picked = [item["path"] for item in select_files(files, limit=4)]
+        self.assertEqual(picked[0], "codex-rs/alpha/src/config.rs")
+        self.assertNotIn("codex-rs/alpha/src/third.rs", picked)
+        self.assertIn("codex-rs/beta/src/client.rs", picked)
+        self.assertNotIn("codex-rs/beta/src/config_fixture.rs", picked)
+        self.assertNotIn("scripts/tool.py", picked)
+
+    def test_c_style_comment_stripping(self):
+        source = (
+            "// whole line comment timeout = 5\n"
+            "const url = \"https://example.test\";\n"
+            "const timeout = 30; // trailing 99\n"
+            "/* block start limit = 9\n"
+            "   still comment */\n"
+            "const retries = 3;\n"
+        )
+        excluded, comments = non_code_lines("src/client.ts", source)
+        self.assertIn(1, excluded)
+        self.assertIn(4, excluded)
+        self.assertIn(5, excluded)
+        self.assertNotIn(2, excluded)
+        self.assertEqual(comments[3], source.splitlines()[2].index("//"))
+
+    @patch("grill.urlopen")
+    @patch("grill.get_json")
+    def test_fetch_sources_filters_to_subdirectory(self, get_json, urlopen):
+        tree = {"tree": [
+            {"path": "README.md", "type": "blob", "size": 10},
+            {"path": "other/a.py", "type": "blob", "size": 10},
+            {"path": "sub/b.py", "type": "blob", "size": 10},
+            {"path": "sub/deep/c.py", "type": "blob", "size": 10},
+        ], "truncated": False}
+
+        def fake_get(url, **kwargs):
+            if url.endswith("/repos/o/r"):
+                return {"default_branch": "main"}
+            if "/commits/" in url:
+                return {"sha": "a" * 40}
+            return tree
+
+        class Response:
+            def __init__(self, data):
+                self.data = data
+
+            def read(self, n=-1):
+                return self.data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        get_json.side_effect = fake_get
+        urlopen.side_effect = lambda req, timeout=7: Response(b"value = 1\n")
+        commit, sources, partial = fetch_sources("o", "r", prefix="sub")
+        self.assertEqual(commit, "a" * 40)
+        self.assertEqual(set(sources), {"sub/b.py", "sub/deep/c.py"})
+        self.assertFalse(partial)
 

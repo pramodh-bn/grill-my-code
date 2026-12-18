@@ -24,8 +24,8 @@ class FetchInterviewTests(unittest.TestCase):
     def setUp(self):
         self.fetches = []
 
-        def fake_fetch(owner, repo, pinned_commit=None):
-            self.fetches.append((owner, repo, pinned_commit))
+        def fake_fetch(owner, repo, pinned_commit=None, prefix=""):
+            self.fetches.append((owner, repo, pinned_commit, prefix))
             return pinned_commit, SOURCES, False
 
         self.sandbox_calls = []
@@ -55,8 +55,15 @@ class FetchInterviewTests(unittest.TestCase):
         reply = self.store.handle('sender-a', '@grillmycode 1) 30 seconds 2) 3 3) 2 4) 10 5) 25')
         self.assertIn('Score: 5/5 (100%)', reply)
         self.assertIn('1. surfaced: expected 30', reply)
-        self.assertEqual(self.fetches, [('example', 'repo', COMMIT)])
+        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, '')])
         self.assertEqual(self.store.handle('sender-a', '1) 30'), START_HINT)
+
+    def test_scoped_subdirectory_url_keeps_prefix_for_grading(self):
+        scoped = 'https://github.com/example/repo/tree/main/sub'
+        reply = self.store.handle('sender-a', f'Interview {scoped}')
+        self.assertIn('Five source-verified questions', reply)
+        self.assertIn('Score: 5/5', self.store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25'))
+        self.assertEqual(self.fetches, [('example', 'repo', COMMIT, 'sub')])
 
     def test_partial_answers_score_only_surfaced_facts(self):
         self.store.handle('sender-a', URL)

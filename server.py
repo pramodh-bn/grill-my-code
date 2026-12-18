@@ -12,7 +12,7 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
-from grill import Fact, GateError, Question, fetch_sources, parse_repo_url, run_with_evidence, score_answers
+from grill import Fact, GateError, Question, fetch_sources, parse_repo_scope, run_with_evidence, score_answers
 
 SESSION_TTL = 60 * 60
 MAX_SESSIONS = 100
@@ -28,6 +28,7 @@ class Session:
     commit: str
     questions: tuple[Question, ...]
     created: float
+    prefix: str = ""
 
 
 def error_for(exc: GateError) -> tuple[int, str]:
@@ -47,7 +48,7 @@ def start_interview(body: dict) -> dict:
     repo_url = body.get("repoUrl")
     if not isinstance(repo_url, str) or len(repo_url) > 300 or body.get("lens") != "general" or body.get("questionCount") != 5:
         raise ValueError("Enter a public repository URL and select the General lens (five questions).")
-    owner, repo = parse_repo_url(repo_url)
+    owner, repo, prefix = parse_repo_scope(repo_url)
     result, sources = run_with_evidence(repo_url)
     questions = tuple(
         Question(item["question"], Fact(item["id"], item["path"], item["line"], item["value"],
@@ -62,7 +63,7 @@ def start_interview(body: dict) -> dict:
                 del _sessions[key]
         if len(_sessions) >= MAX_SESSIONS:
             del _sessions[next(iter(_sessions))]
-        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now)
+        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix)
     return {
         "sessionId": session_id,
         "commit": result["commit"],
@@ -89,7 +90,10 @@ def grade_interview(session_id: str, body: dict) -> dict:
         item["questionId"] not in {q.fact.id for q in session.questions} for item in answers
     ):
         raise ValueError("Answer IDs must be unique and belong to this interview.")
-    commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit)
+    if session.prefix:
+        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit, prefix=session.prefix)
+    else:
+        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit)
     if commit != session.commit:
         raise GateError("Pinned commit changed; cannot score.")
     result = score_answers(list(session.questions), {a["questionId"]: a["text"] for a in answers}, sources)

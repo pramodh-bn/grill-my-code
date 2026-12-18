@@ -11,7 +11,10 @@ import re
 from behavior_demo import read_target, verified_branches
 from grill import GateError
 
-PUBLIC_REPO = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+(?:/)?")
+PUBLIC_REPO = re.compile(
+    r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"
+    r"(?:/tree/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)?(?:/)?"
+)
 
 
 def repository_from_message(message: str) -> str:
@@ -19,7 +22,7 @@ def repository_from_message(message: str) -> str:
     matches = PUBLIC_REPO.findall(message)
     if len(matches) != 1:
         raise GateError("Send exactly one public GitHub repository URL, such as https://github.com/owner/repo.")
-    return matches[0].rstrip("/")
+    return matches[0].rstrip("/").rstrip(".,;:!?)'\"")
 
 
 def prepare_question(message: str) -> str:

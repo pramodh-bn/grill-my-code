@@ -19,6 +19,8 @@ class FetchJobTests(unittest.TestCase):
     def test_one_repository_required(self):
         self.assertEqual(repository_from_message('Interview https://github.com/example/repo'),
                          'https://github.com/example/repo')
+        self.assertEqual(repository_from_message('Interview https://github.com/example/repo/tree/main/src/core.'),
+                         'https://github.com/example/repo/tree/main/src/core')
         for text in ('no url', 'https://github.com/a/b and https://github.com/c/d'):
             with self.subTest(text=text), self.assertRaises(GateError):
                 repository_from_message(text)

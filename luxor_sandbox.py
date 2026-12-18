@@ -26,8 +26,16 @@ def configured() -> bool:
 
 def test_command(sources: dict[str, str]) -> str:
     """Pick one supported check for the detected stack."""
-    has_tests = any(path.startswith("tests/") and path.endswith(".py") for path in sources)
-    return "python3 -m unittest discover -s tests -q" if has_tests else "python3 -m compileall -q ."
+    paths = list(sources)
+    if any(path.startswith("tests/") and path.endswith(".py") for path in paths):
+        return "python3 -m unittest discover -s tests -q"
+    if any(path.endswith(".rs") for path in paths):
+        return "cargo test --quiet"
+    if any(path.endswith((".ts", ".tsx", ".js", ".jsx")) for path in paths):
+        return "npm test --if-present"
+    if any(path.endswith(".go") for path in paths):
+        return "go test ./..."
+    return "python3 -m compileall -q ."
 
 
 def build_script(owner: str, repo: str, commit: str, command: str) -> str:

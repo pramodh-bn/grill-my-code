@@ -24,6 +24,21 @@ NEBIUS_API = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 NEBIUS_RESPONSES_API = "https://api.tokenfactory.nebius.com/v1/responses"
 DEFAULT_MODEL = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
 CODE_SUFFIXES = {".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java"}
+EXCLUDED_DIRS = {
+    "tests", "test", "__tests__", "spec", "vendor", "node_modules", "third_party", "dist", "build",
+    "out", "generated", "gen", "migrations", "fixtures", "__snapshots__", ".github",
+}
+EXCLUDED_SUFFIXES = (".min.js", ".min.ts", ".bundle.js", ".map", ".d.ts")
+TEST_SUFFIXES = (
+    "_test.py", "_tests.py", ".test.ts", ".test.tsx", ".test.js", ".test.jsx",
+    ".spec.ts", ".spec.js", "_test.go", "_test.rs", "_tests.rs", "_tests.ts", "_tests.js",
+)
+CORE_HINTS = ("src/", "app/", "lib/", "core/", "server/", "cmd/", "pkg/", "internal/")
+CONFIG_HINTS = (
+    "config", "settings", "constants", "defaults", "options", "env", "main", "index", "cli",
+    "server", "client", "session", "auth", "graph",
+)
+MAX_PER_PACKAGE = 3
 MAX_FILES = 24
 MAX_FILE_BYTES = 25_000
 MAX_CANDIDATES = 40
@@ -73,17 +88,31 @@ class Question:
     url: str
 
 
-def parse_repo_url(url: str) -> tuple[str, str]:
+def parse_repo_scope(url: str) -> tuple[str, str, str]:
+    """Accept owner/repo or owner/repo/tree/<branch>/<subdirectory>."""
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.netloc.lower() != "github.com" or parsed.query or parsed.fragment or parsed.params:
         raise GateError("Enter a public https://github.com/owner/repo URL.")
     parts = [part for part in parsed.path.strip("/").split("/") if part]
-    if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", p) and p not in {".", ".."} for p in parts):
+    if len(parts) < 2 or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", p) and p not in {".", ".."} for p in parts[:2]):
         raise GateError("Enter a repository URL with exactly an owner and repo name.")
     repo = parts[1].removesuffix(".git")
     if not repo:
         raise GateError("Enter a repository name before .git.")
-    return parts[0], repo
+    if len(parts) == 2:
+        return parts[0], repo, ""
+    if len(parts) >= 5 and parts[2] == "tree" and all(
+        re.fullmatch(r"[A-Za-z0-9_.-]+", p) and p not in {".", ".."} for p in parts[3:]
+    ):
+        return parts[0], repo, "/".join(parts[4:])
+    raise GateError("Enter a repository URL with exactly an owner and repo name, or a /tree/<branch>/<path> subdirectory URL.")
+
+
+def parse_repo_url(url: str) -> tuple[str, str]:
+    owner, repo, prefix = parse_repo_scope(url)
+    if prefix:
+        raise GateError("Enter a repository URL with exactly an owner and repo name.")
+    return owner, repo
 
 
 def get_json(url: str, *, payload: dict | None = None, key: str | None = None, timeout: int = HTTP_TIMEOUT) -> dict:
@@ -114,16 +143,58 @@ def get_json(url: str, *, payload: dict | None = None, key: str | None = None, t
 
 def is_code_file(item: dict) -> bool:
     path = item.get("path", "")
-    return (
-        item.get("type") == "blob"
-        and item.get("size", MAX_FILE_BYTES + 1) <= MAX_FILE_BYTES
-        and any(path.endswith(suffix) for suffix in CODE_SUFFIXES)
-        and not path.startswith(("tests/", "test/", "vendor/", "node_modules/"))
-        and "/test_" not in path
-    )
+    if item.get("type") != "blob" or item.get("size", MAX_FILE_BYTES + 1) > MAX_FILE_BYTES:
+        return False
+    if not any(path.endswith(suffix) for suffix in CODE_SUFFIXES):
+        return False
+    lower = path.lower()
+    parts = lower.split("/")
+    if any(part in EXCLUDED_DIRS for part in parts[:-1]):
+        return False
+    name = parts[-1]
+    if name.endswith(EXCLUDED_SUFFIXES) or name.startswith("test_") or name.endswith(TEST_SUFFIXES):
+        return False
+    return True
 
 
-def fetch_sources(owner: str, repo: str, pinned_commit: str | None = None) -> tuple[str, dict[str, str], bool]:
+def file_priority(item: dict) -> tuple:
+    """Rank files so core and config code is scanned before deep or peripheral files."""
+    path = item["path"]
+    lower = path.lower()
+    depth = lower.count("/")
+    core = 0 if any(("/" + hint) in ("/" + lower) for hint in CORE_HINTS) else 1
+    stem = lower.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    config = 0 if any(word in stem for word in CONFIG_HINTS) else 1
+    demoted = 1 if (
+        lower.startswith(("scripts/", "tools/", "examples/", "benchmarks/", "docs/", "testdata/"))
+        or any(word in stem for word in ("fixture", "mock", "fake", "stub"))
+    ) else 0
+    return (demoted, core, config, depth, path)
+
+
+def package_root(path: str) -> str:
+    parts = path.split("/")
+    return "/".join(parts[:2]) if len(parts) > 2 else parts[0]
+
+
+def select_files(files: list[dict], limit: int = MAX_FILES, diversify: bool = True) -> list[dict]:
+    """Pick the highest-ranked files while spreading across packages or crates."""
+    if not diversify:
+        return sorted(files, key=file_priority)[:limit]
+    picked: list[dict] = []
+    counts: dict[str, int] = {}
+    for item in sorted(files, key=file_priority):
+        root = package_root(item["path"])
+        if counts.get(root, 0) >= MAX_PER_PACKAGE:
+            continue
+        picked.append(item)
+        counts[root] = counts.get(root, 0) + 1
+        if len(picked) == limit:
+            break
+    return picked
+
+
+def fetch_sources(owner: str, repo: str, pinned_commit: str | None = None, prefix: str = "") -> tuple[str, dict[str, str], bool]:
     root = f"{GITHUB_API}/repos/{owner}/{repo}"
     metadata = get_json(root)
     branch = metadata.get("default_branch")
@@ -134,9 +205,13 @@ def fetch_sources(owner: str, repo: str, pinned_commit: str | None = None) -> tu
         raise GateError("Invalid pinned commit.")
     tree = get_json(f"{root}/git/trees/{commit}?recursive=1")
     files = sorted((item for item in tree.get("tree", []) if is_code_file(item)), key=lambda x: x["path"])
+    if prefix:
+        files = [item for item in files if item["path"].startswith(prefix + "/")]
     if not files:
+        if prefix:
+            raise GateError(f"No supported code files found under {prefix} in this repository.")
         raise GateError("No supported code files found in this repository.")
-    selected = files[:MAX_FILES]
+    selected = select_files(files, diversify=not prefix)
     partial = bool(tree.get("truncated")) or len(files) > len(selected)
 
     def fetch_one(item: dict) -> tuple[str, str]:
@@ -161,16 +236,21 @@ def fetch_sources(owner: str, repo: str, pinned_commit: str | None = None) -> tu
 
 
 LITERAL = r"(?:\d+(?:\.\d+)?|True|False|None|true|false|null|'[^']{1,40}'|\"[^\"]{1,40}\")"
-ASSIGNMENT = re.compile(rf"\b([A-Za-z_][A-Za-z_0-9]*)\s*[:=]\s*({LITERAL})", re.I)
+ASSIGNMENT = re.compile(
+    rf"\b([A-Za-z_][A-Za-z_0-9]*)\s*(?::\s*[A-Za-z_][A-Za-z_0-9:<>\[\], ]*?\s*)?[:=]\s*({LITERAL})",
+    re.I,
+)
 SETTING_WORDS = ("timeout", "limit", "threshold", "tolerance", "default", "retry", "retries", "cutoff", "maximum", "minimum", "max_", "min_", "ttl")
 GET_DEFAULT = re.compile(rf"\.get\(\s*['\"][^'\"]+['\"]\s*,\s*({LITERAL})\s*\)")
-OR_FALLBACK = re.compile(rf"\bor\s+({LITERAL})")
+OR_FALLBACK = re.compile(rf"(?:\bor\s+|\?\?|\|\|)\s*({LITERAL})")
+UNWRAP_OR = re.compile(rf"\.unwrap_or\(\s*({LITERAL})\s*\)")
+DURATION_LITERAL = re.compile(r"(?:from_secs|from_millis|from_micros|from_nanos)\(\s*(\d+(?:\.\d+)?)\s*\)")
 
 
 def non_code_lines(path: str, content: str) -> tuple[set[int], dict[int, int]]:
-    """Ignore Python comments and triple-quoted prose when mining facts."""
+    """Ignore comments and prose when mining facts, per language."""
     if not path.endswith(".py"):
-        return set(), {}
+        return _c_style_comments(content)
     lines = content.splitlines()
     excluded: set[int] = set()
     comment_starts: dict[int, int] = {}
@@ -189,6 +269,60 @@ def non_code_lines(path: str, content: str) -> tuple[set[int], dict[int, int]]:
     return excluded, comment_starts
 
 
+def _c_style_comments(content: str) -> tuple[set[int], dict[int, int]]:
+    """Track // and /* */ comments outside string literals for C-style languages."""
+    excluded: set[int] = set()
+    comment_starts: dict[int, int] = {}
+    in_block = False
+    for number, line in enumerate(content.splitlines(), 1):
+        started_in_block = in_block
+        i = 0
+        code_chars = 0
+        quote: str | None = None
+        start_col: int | None = None
+        while i < len(line):
+            ch = line[i]
+            if in_block:
+                if line.startswith("*/", i):
+                    in_block = False
+                    i += 2
+                    continue
+                i += 1
+                continue
+            if quote:
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == quote:
+                    quote = None
+                i += 1
+                continue
+            if ch in "\"'`":
+                quote = ch
+                code_chars += 1
+                i += 1
+                continue
+            if line.startswith("//", i):
+                start_col = i
+                break
+            if line.startswith("/*", i):
+                in_block = True
+                start_col = i
+                i += 2
+                continue
+            if not ch.isspace():
+                code_chars += 1
+            i += 1
+        if start_col is not None:
+            if code_chars == 0:
+                excluded.add(number)
+            else:
+                comment_starts[number] = start_col
+        elif started_in_block and code_chars == 0:
+            excluded.add(number)
+    return excluded, comment_starts
+
+
 def find_candidates(sources: dict[str, str]) -> list[Fact]:
     facts: list[Fact] = []
     seen: set[tuple[str, str, str]] = set()
@@ -200,9 +334,13 @@ def find_candidates(sources: dict[str, str]) -> list[Fact]:
                 continue
             executable = line[:comments[number]] if number in comments else line
             matches = [("named setting", match.group(2)) for match in ASSIGNMENT.finditer(executable)
-                       if any(word in match.group(1).lower() for word in SETTING_WORDS)]
+                       if any(word in match.group(1).lower() for word in SETTING_WORDS)
+                       and not executable[match.end():].lstrip().startswith(("*", "/", "+", "-", "%"))]
             matches += [("missing value default", match.group(1)) for match in GET_DEFAULT.finditer(executable)]
             matches += [("fallback", match.group(1)) for match in OR_FALLBACK.finditer(executable)]
+            matches += [("fallback", match.group(1)) for match in UNWRAP_OR.finditer(executable)]
+            if any(word in executable.lower() for word in SETTING_WORDS):
+                matches += [("duration default", match.group(1)) for match in DURATION_LITERAL.finditer(executable)]
             for kind, value in matches:
                 # Repeated fallback expressions should not become separate interview topics.
                 identity = (path, stripped, value)
@@ -406,8 +544,8 @@ def score_answers(questions: list[Question], answers: dict[str, str], sources: d
 def run_with_evidence(url: str) -> tuple[dict, dict[str, str]]:
     started = monotonic()
     timings: dict[str, float] = {}
-    owner, repo = parse_repo_url(url)
-    commit, sources, partial = fetch_sources(owner, repo)
+    owner, repo, prefix = parse_repo_scope(url)
+    commit, sources, partial = fetch_sources(owner, repo, prefix=prefix)
     timings["fetch"] = monotonic() - started
     facts = find_candidates(sources)
     timings["scan"] = monotonic() - started - timings["fetch"]
@@ -438,6 +576,8 @@ def run_with_evidence(url: str) -> tuple[dict, dict[str, str]]:
             "path": q.fact.path, "line": q.fact.line, "citation": q.url} for q in questions],
             "seconds": {**{name: round(value, 3) for name, value in timings.items()}, "total": round(total, 3)},
             "under_20_seconds": total < 20}
+    if prefix:
+        result["scope"] = prefix
     if model_run:
         result["model_run"] = model_run
     return result, sources

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 import luxor_sandbox
 from fetch_job import PUBLIC_REPO, repository_from_message
 from grill import (
-    Fact, GateError, Question, fetch_sources, parse_repo_url, run_with_evidence, score_answers,
+    Fact, GateError, Question, fetch_sources, parse_repo_scope, run_with_evidence, score_answers,
 )
 
 SESSION_TTL_SECONDS = 3600
@@ -59,6 +59,7 @@ class Session:
     commit: str
     sources: dict[str, str]
     questions: list[Question]
+    prefix: str = ""
     updated: float = field(default_factory=time.monotonic)
 
 
@@ -110,7 +111,7 @@ class InterviewStore:
 
     def _start(self, sender: str, url: str) -> str:
         result, sources = self._run(url)
-        owner, repo = parse_repo_url(url)
+        owner, repo, prefix = parse_repo_scope(url)
         questions: list[Question] = []
         for item in result["questions"]:
             source_line = sources[item["path"]].splitlines()[item["line"] - 1]
@@ -118,6 +119,7 @@ class InterviewStore:
             questions.append(Question(item["question"], fact, item["citation"]))
         self._sessions[sender] = Session(
             url=url, owner=owner, repo=repo, commit=result["commit"], sources=sources, questions=questions,
+            prefix=prefix,
         )
         model_run = result.get("model_run") or {}
         if model_run:
@@ -144,7 +146,12 @@ class InterviewStore:
                     "or send \"sandbox\" to run the pinned repository check in a Luxor Sandbox.")
         answers = {session.questions[number - 1].fact.id: text for number, text in numbered.items()}
         del self._sessions[sender]
-        pinned_commit, latest_sources, _ = self._fetch(session.owner, session.repo, pinned_commit=session.commit)
+        if session.prefix:
+            pinned_commit, latest_sources, _ = self._fetch(
+                session.owner, session.repo, pinned_commit=session.commit, prefix=session.prefix,
+            )
+        else:
+            pinned_commit, latest_sources, _ = self._fetch(session.owner, session.repo, pinned_commit=session.commit)
         if pinned_commit != session.commit:
             raise GateError("Pinned commit changed; cannot score.")
         graded = score_answers(session.questions, answers, latest_sources)
