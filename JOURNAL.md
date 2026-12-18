@@ -247,6 +247,8 @@ Removed the remaining model/commit footer from card and text replies and the "Co
 
 ASI:One screenshot confirmed the CustomCard renders cleanly: title, five numbered questions, muted `path:line`, divider, Source links / Run sandbox / Proof buttons, and the reply hint. The intro text above the card repeated the title, so it was trimmed to "Tap a button or reply with numbered answers." Commit `3d1ccc9`.
 
+The FormCard answer flow and result card shipped, then the two question/answer cards were merged into one CustomCard: each question now has an InputNode (`q1`–`q5`) in the same card plus a primary "Grade answers" button alongside Source links / Run sandbox / Proof. The separate FormCard was removed. Grading with cards returns a result card (Score title, ✓/✗ rows with expected values and `path:line`). Card input values are read from the card response selection if ASI:One returns them. Commit `91a56f1`; 103 tests pass.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
