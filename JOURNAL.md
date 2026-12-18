@@ -217,6 +217,10 @@ ASI:One follows markdown rules where single newlines collapse into spaces, so ea
 
 Correction: ASI:One renders plain text and shows markdown markers literally (`**` and backticks visible). Replies were switched back to plain text with blank-line spacing, simple labels (Question, Evidence, Fresh case, Reflection, Debrief), numbered lists, and raw URLs. Commit `0c7acff`.
 
+### Link preview cards
+
+ASI:One auto-unfurls every GitHub URL into a large preview card, so five evidence links produced five big cards. Default replies now cite `path:line` at the pinned commit with no raw URLs (header names owner/repo without a link), and grading details use `path:line`. Sending `links` (or `sources`) during an interview returns the clickable GitHub links on request. Commit `1c0c160`; 100 tests pass; agent restarted.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
