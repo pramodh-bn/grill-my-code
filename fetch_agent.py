@@ -7,14 +7,17 @@ Registration, agent profile, and continuous hosting require separate approval.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 
 from uagents import Agent, Context, Protocol
 from uagents_core.contrib.protocols.chat import (
-    ChatAcknowledgement, ChatMessage, TextContent, chat_protocol_spec,
+    ChatAcknowledgement, ChatMessage, MetadataContent, TextContent, chat_protocol_spec,
 )
+from uagents_core.contrib.protocols.chat.cards import extract_card_response
 
 from agent_router import AgentRouter
+from fetch_interview import CardReply
 
 AGENT_SLA_SECONDS = 18
 JOB_TIMEOUT_SECONDS = 18
@@ -32,6 +35,21 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
     # The acknowledgement precedes network retrieval; ASI:One need not wait in silence.
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=message.msg_id))
     text = " ".join(item.text for item in message.content if isinstance(item, TextContent))
+    action = None
+    for block in message.content:
+        if isinstance(block, MetadataContent):
+            response = extract_card_response(block)
+            if response and response.selection and isinstance(response.selection.get("action"), str):
+                action = response.selection["action"]
+    if action is None and text.strip().startswith("{"):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, dict) and isinstance(parsed.get("action"), str):
+                action = parsed["action"]
+        except ValueError:
+            pass
+    if action:
+        text = action
     ctx.logger.info("chat message received: %r", text[:160])
     if not text.strip():
         reply = "Send one public GitHub repository URL to get five source-verified interview questions."
@@ -44,7 +62,11 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
         except Exception as exc:
             # Provider and unsupported-repository failures become clear user-facing messages.
             reply = f"I could not build the question set: {exc}"
-    await ctx.send(sender, ChatMessage(content=[TextContent(type="text", text=reply)]))
+    if isinstance(reply, CardReply):
+        content = [TextContent(type="text", text=reply.text), MetadataContent(metadata=reply.metadata)]
+    else:
+        content = [TextContent(type="text", text=reply)]
+    await ctx.send(sender, ChatMessage(content=content))
 
 
 @chat.on_message(ChatAcknowledgement)

@@ -9,12 +9,14 @@ for a Luxor Sandbox check of the pinned repository.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import json
 import re
 import threading
 import time
 from dataclasses import dataclass, field
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 import luxor_sandbox
 from fetch_job import PUBLIC_REPO, repository_from_message
@@ -48,6 +50,41 @@ def shorten(url: str) -> str:
     except Exception:
         pass
     return ""
+
+
+@dataclass
+class CardReply:
+    text: str
+    metadata: dict
+
+
+def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
+    """Build MetadataContent metadata for a custom card with the five questions and action buttons."""
+    children: list[dict] = []
+    for index, item in enumerate(items, start=1):
+        children.append({"type": "text", "value": f"{index}. {item['question']}", "style": "body"})
+        children.append({"type": "text", "value": f"{item['path']}:{item['line']}", "style": "muted"})
+    children.append({"type": "divider"})
+    children.append({
+        "type": "group", "direction": "row", "gap": 8,
+        "children": [
+            {"type": "button", "label": "Source links", "action": {"selection": {"action": "links"}}},
+            {"type": "button", "label": "Run sandbox", "action": {"selection": {"action": "sandbox"}}},
+            {"type": "button", "label": "Proof", "action": {"selection": {"action": "proof"}}},
+        ],
+    })
+    children.append({
+        "type": "text", "style": "muted",
+        "value": "Reply with numbered answers like \"1) 30 seconds 2) ...\"",
+    })
+    payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
+    return {
+        "card_protocol_version": "1",
+        "requires_card_interaction": "true",
+        "card_kind": "custom",
+        "card_payload": json.dumps(payload),
+        "card_id": card_id,
+    }
 MENTION = re.compile(r"(?i)(?:^|\s)@\w+\b")
 LEADING_HANDLE = re.compile(r"(?i)^\s*grillmycode\b[\s,:-]*")
 ANSWER_MARK = re.compile(r"(?:^|\s)([1-9])\s*[\).:\-]\s+")
@@ -92,13 +129,15 @@ class InterviewStore:
     """In-memory per-sender interview state for the mailbox agent."""
 
     def __init__(self, *, ttl_seconds: float = SESSION_TTL_SECONDS, max_sessions: int = MAX_SESSIONS,
-                 run_fn=run_with_evidence, fetch_fn=fetch_sources, sandbox_fn=None, shorten_fn=shorten):
+                 run_fn=run_with_evidence, fetch_fn=fetch_sources, sandbox_fn=None, shorten_fn=shorten,
+                 cards: bool = True):
         self._ttl = ttl_seconds
         self._max = max_sessions
         self._run = run_fn
         self._fetch = fetch_fn
         self._sandbox = sandbox_fn or luxor_sandbox.run_pinned_check
         self._shorten = shorten_fn
+        self._cards = cards
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
@@ -165,6 +204,10 @@ class InterviewStore:
                     f"{model_run.get('latencyMs', 0) / 1000:.2f}s · commit {result['commit'][:7]}")
         elif result.get("model"):
             meta = f"\n\n{result['model']} · commit {result['commit'][:7]}"
+        if self._cards:
+            metadata = questions_card(scope, result["questions"], str(uuid4()))
+            text = f"5 questions on {scope}. Tap a button or reply with numbered answers." + meta
+            return CardReply(text=text, metadata=metadata)
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer + meta
 
     def _links(self, session: Session) -> str:

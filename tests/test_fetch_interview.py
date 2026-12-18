@@ -1,6 +1,8 @@
 import unittest
 
-from fetch_interview import InterviewStore, START_HINT, parse_numbered_answers, strip_mentions
+import json
+
+from fetch_interview import CardReply, InterviewStore, START_HINT, parse_numbered_answers, strip_mentions
 from grill import GateError
 
 COMMIT = 'a' * 40
@@ -34,6 +36,7 @@ class FetchInterviewTests(unittest.TestCase):
             fetch_fn=fake_fetch,
             sandbox_fn=self.fake_sandbox,
             shorten_fn=lambda url: 'https://is.gd/test',
+            cards=False,
         )
 
     def fake_sandbox(self, owner, repo, commit, sources):
@@ -69,6 +72,26 @@ class FetchInterviewTests(unittest.TestCase):
         for item in ITEMS:
             self.assertIn(f'{item["path"]}:{item["line"]}', reply)
             self.assertIn('https://is.gd/test', reply)
+
+    def test_card_reply_builds_custom_card_with_questions_and_buttons(self):
+        store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
+        reply = store.handle('sender-a', f'Interview {URL}')
+        self.assertIsInstance(reply, CardReply)
+        self.assertIn('5 questions on example/repo.', reply.text)
+        self.assertEqual(reply.metadata['card_kind'], 'custom')
+        self.assertEqual(reply.metadata['card_protocol_version'], '1')
+        self.assertEqual(reply.metadata['requires_card_interaction'], 'true')
+        payload = json.loads(reply.metadata['card_payload'])
+        root = payload['root']
+        self.assertEqual(root['type'], 'section')
+        self.assertIn('5 questions on example/repo', root['title'])
+        values = [child.get('value', '') for child in root['children']]
+        self.assertIn('1. Question 1?', values)
+        self.assertIn('config.py:1', values)
+        actions = [button['action']['selection']['action']
+                   for group in root['children'] if group['type'] == 'group'
+                   for button in group['children']]
+        self.assertEqual(actions, ['links', 'sandbox', 'proof'])
 
     def test_numbered_answers_are_graded_after_pinned_recheck(self):
         self.store.handle('sender-a', URL)

@@ -37,6 +37,7 @@ class AgentRouterTests(unittest.TestCase):
                 self.fetches.append((owner, repo, pinned_commit)) or (pinned_commit, SOURCES, False)),
             sandbox_fn=lambda *args: {'ran': False, 'reason': 'LUXOR_API_KEY is not configured on this server.'},
             shorten_fn=lambda url: '',
+            cards=False,
         )
         coach = CoachStore(
             phrase_fn=None,
