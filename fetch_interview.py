@@ -80,18 +80,12 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
         })
     children.append({"type": "divider"})
     children.append({
-        "type": "group", "direction": "row", "gap": 8,
-        "children": [
-            {"type": "button", "label": "Grade answers", "primary": True,
-             "action": {"selection": {"action": "grade"}}},
-            {"type": "button", "label": "Source links", "action": {"selection": {"action": "links"}}},
-            {"type": "button", "label": "Run sandbox", "action": {"selection": {"action": "sandbox"}}},
-            {"type": "button", "label": "Proof", "action": {"selection": {"action": "proof"}}},
-        ],
+        "type": "button", "label": "Grade answers", "primary": True,
+        "action": {"selection": {"action": "grade"}},
     })
     children.append({
         "type": "text", "style": "muted",
-        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\"",
+        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\". In chat, type links, sandbox, or proof.",
     })
     payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
     return _card_metadata("custom", payload, card_id)

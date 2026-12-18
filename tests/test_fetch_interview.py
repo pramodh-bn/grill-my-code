@@ -93,10 +93,11 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertIn('config.py:1', values)
         inputs = [child['name'] for child in root['children'] if child['type'] == 'input']
         self.assertEqual(inputs, ['q1', 'q2', 'q3', 'q4', 'q5'])
-        actions = [button['action']['selection']['action']
-                   for group in root['children'] if group['type'] == 'group'
-                   for button in group['children']]
-        self.assertEqual(actions, ['grade', 'links', 'sandbox', 'proof'])
+        actions = [child['action']['selection']['action']
+                   for child in root['children'] if child['type'] == 'button']
+        self.assertEqual(actions, ['grade'])
+        hint = [child['value'] for child in root['children'] if child['type'] == 'text'][-1]
+        self.assertIn('links', hint)
 
     def test_grading_with_cards_returns_result_card(self):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES),
