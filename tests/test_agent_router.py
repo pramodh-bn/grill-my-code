@@ -83,6 +83,14 @@ class AgentRouterTests(unittest.TestCase):
         self.assertIn('Luxor sandbox: not run', reply)
         self.assertIn('LUXOR_API_KEY', reply)
 
+    def test_coach_evict_routes_to_card_coach(self):
+        first = self.router.handle('sender-a', '@grillmycode coach evict')
+        self.assertIn('MAX_SESSIONS', first)
+        self.assertIn('100 stored sessions', first)
+        self.assertIn('server.py:', first)
+        reply = self.router.handle('sender-a', 'yes')
+        self.assertIn('evicted user tries to grade', reply)
+
 
 if __name__ == '__main__':
     unittest.main()
