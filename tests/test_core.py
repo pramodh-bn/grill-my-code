@@ -139,7 +139,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((proof["model"], proof["completionTokens"]), ("served/model", 17))
         self.assertGreaterEqual(proof["latencyMs"], 0)
         self.assertEqual(get_json.call_args.kwargs["payload"]["model"], "account/model")
-        self.assertEqual(get_json.call_args.kwargs["payload"]["max_tokens"], 4096)
+        self.assertEqual(get_json.call_args.kwargs["payload"]["max_tokens"], 8192)
         self.assertEqual(get_json.call_args.kwargs["key"], "test-key")
 
     @patch.dict("grill.os.environ", {"NEBIUS_API_KEY": "test-key", "NEBIUS_MODEL_ID": "deepseek-ai/DeepSeek-V4.1-Flash-1017"})
@@ -148,7 +148,7 @@ class PipelineTests(unittest.TestCase):
         fact = Fact("F1", "config.py", 1, "8", "TIMEOUT = 8", "named setting")
         with self.assertRaises(GateError) as raised:
             ask_nebius([fact])
-        self.assertIn("deepseek-ai/DeepSeek-V4.1-Flash-1017 used its 4096-token budget", str(raised.exception))
+        self.assertIn("deepseek-ai/DeepSeek-V4.1-Flash-1017 used its 8192-token budget", str(raised.exception))
         self.assertIn("No grade was issued", str(raised.exception))
 
     @patch.dict("grill.os.environ", {"NEBIUS_API_KEY": "test-key", "NEBIUS_MODEL_ID": "account/model"})
@@ -172,7 +172,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(proposals, [{"id": "F1", "question": "Which timeout?"}])
         self.assertEqual((proof["apiStyle"], proof["completionTokens"], proof["reasoningTokens"]), ("responses", 11, 5))
         self.assertEqual(get_json.call_args.args[0], "https://api.tokenfactory.nebius.com/v1/responses")
-        self.assertEqual(get_json.call_args.kwargs["payload"]["max_output_tokens"], 4096)
+        self.assertEqual(get_json.call_args.kwargs["payload"]["max_output_tokens"], 8192)
 
     @patch.dict("grill.os.environ", {"NEBIUS_API_KEY": "test-key", "NEBIUS_MODEL_ID": "account/model", "NEBIUS_API_STYLE": "responses"})
     @patch("grill.get_json", return_value={"status": "incomplete", "output": [{"type": "message", "content": [{"type": "output_text", "text": "[]"}]}]})
