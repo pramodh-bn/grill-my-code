@@ -20,7 +20,7 @@ CARD_TTL_SECONDS = 3600
 CARD_MAX_SESSIONS = 500
 PROTOTYPE_DIR = Path(__file__).resolve().parent
 DEMO_NOTE = (
-    "**Demo coach (dogfooding):** this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
+    "Demo coach (dogfooding): this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
     "To interview your own code, send a public GitHub repository URL instead."
 )
 CARD_START_COMMANDS = {"coach evict", "coach eviction", "evict", "coach 2"}
@@ -74,7 +74,7 @@ class CardCoachStore:
                 raise KeyError(branch_key)
             self._sessions[sender] = CardSession(branch=branch)
             card = branch.predict
-            return (f"{DEMO_NOTE}\n\n**{branch.title}**\n\n**Question:** {card.prompt}\n\n**Evidence:** {card.evidence}\n\n"
+            return (f"{DEMO_NOTE}\n\n{branch.title}.\n\nQuestion: {card.prompt}\n\nEvidence: {card.evidence}\n\n"
                     "Reply yes or no, then explain.")
 
     def handle(self, sender: str, message: str) -> str:
@@ -91,7 +91,7 @@ class CardCoachStore:
 
     def _transfer_prompt(self, branch: BranchSet) -> str:
         card = branch.transfer
-        return f"**Fresh case:** {card.prompt}\n\n**Evidence:** {card.evidence}\n\nReply yes or no, then explain."
+        return f"Fresh case: {card.prompt}\n\nEvidence: {card.evidence}\n\nReply yes or no, then explain."
 
     def _advance(self, sender: str, session: CardSession, message: str) -> str:
         branch = session.branch
@@ -102,14 +102,14 @@ class CardCoachStore:
                 session.stage = "retry"
                 session.unclear_attempts = 1
                 return (f"Unclear answer. Answer yes or no: {branch.retry.prompt}\n\n"
-                        f"**Evidence:** {branch.retry.evidence}")
+                        f"Evidence: {branch.retry.evidence}")
             if choice == branch.predict.expected:
                 session.initial_status = "initially correct"
                 session.stage = "transfer"
                 return self._transfer_prompt(branch)
             session.initial_status = "incorrect"
             session.stage = "retry"
-            return f"{branch.predict.hint}\n\n**Evidence:** {branch.retry.evidence}"
+            return f"{branch.predict.hint}\n\nEvidence: {branch.retry.evidence}"
         if session.stage == "retry":
             if choice is None:
                 session.unclear_attempts += 1
@@ -119,7 +119,7 @@ class CardCoachStore:
                     session.stage = "transfer"
                     return "Moving on. " + self._transfer_prompt(branch)
                 return (f"Still unclear. Answer yes or no: {branch.retry.prompt}\n\n"
-                        f"**Evidence:** {branch.retry.evidence}")
+                        f"Evidence: {branch.retry.evidence}")
             if choice == branch.retry.expected:
                 session.retry_status = "correct"
                 session.initial_status = ("clarified after an unclear answer"
@@ -136,10 +136,10 @@ class CardCoachStore:
             verdict = {"correct": "Correct", "incorrect": "Not quite", "unclear": "Unclear"}[session.transfer_status]
             session.stage = "reflect"
             session.reflection_index = 0
-            return f"{verdict}: {branch.transfer.hint}\n\n**Reflection:** {branch.reflections[0]}"
+            return f"{verdict}: {branch.transfer.hint}\n\nReflection: {branch.reflections[0]}"
         session.reflection_index += 1
         if session.reflection_index < len(branch.reflections):
-            return f"**Reflection:** {branch.reflections[session.reflection_index]}"
+            return f"Reflection: {branch.reflections[session.reflection_index]}"
         reply = self._debrief(session)
         del self._sessions[sender]
         return reply
@@ -148,7 +148,7 @@ class CardCoachStore:
         branch = session.branch
         retry = session.retry_status if session.retry_status != "not asked" else "not needed"
         return (
-            f"**Debrief:** initial prediction {session.initial_status}; equality retry {retry}; "
+            f"Debrief: initial prediction {session.initial_status}; equality retry {retry}; "
             f"transfer {session.transfer_status}.\n\n{branch.debrief}\n\n"
             "Your explanations and reflections are not auto-graded. "
             "Send \"coach\" for the session-expiry branch, \"coach evict\" for this branch, or a public GitHub repository URL."

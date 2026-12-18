@@ -7,7 +7,7 @@ from coach import COACH_START_COMMANDS, CoachStore
 from fetch_interview import InterviewStore, PUBLIC_REPO, strip_mentions
 
 HELP_TEXT = (
-    "**Copy and send one of these:**\n\n"
+    "Copy and send one of these:\n\n"
     "1. Interview https://github.com/pramodh-bn/conversation-sparring\n"
     "   (or replace the link with any public GitHub repo URL for five source-verified questions)\n"
     "2. coach\n"

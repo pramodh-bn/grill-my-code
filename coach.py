@@ -28,7 +28,7 @@ COACH_TTL_SECONDS = 3600
 COACH_MAX_SESSIONS = 500
 PROTOTYPE_DIR = Path(__file__).resolve().parent
 DEMO_NOTE = (
-    "**Demo coach (dogfooding):** this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
+    "Demo coach (dogfooding): this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
     "To interview your own code, send a public GitHub repository URL instead."
 )
 
@@ -188,20 +188,20 @@ class CoachStore:
         grade = self._evidence(session, "grade")
         return {
             "predict_expiry": (
-                "**Question:** Your session still exists. You submit at exactly 3,600 seconds. Does grading begin?\n\n"
-                f"**Evidence:** {grade}"
+                "Question: Your session still exists. You submit at exactly 3,600 seconds. Does grading begin?\n\n"
+                f"Evidence: {grade}"
             ),
             "retry_equality": (
                 f"Look at {grade}.\n\nWhat happens at equality? Does equality count as expired? "
                 "Start with yes or no, then explain."
             ),
             "retry_unclear": (
-                "**Question:** Answer yes or no: at exactly 3,600 seconds, does grading begin?\n\n"
-                f"**Evidence:** {grade}"
+                "Question: Answer yes or no: at exactly 3,600 seconds, does grading begin?\n\n"
+                f"Evidence: {grade}"
             ),
             "fresh_case": (
-                "**Fresh case:** Now the session is only ten seconds old, but its ID is missing. Does grading begin?\n\n"
-                f"**Evidence:** {grade}"
+                "Fresh case: Now the session is only ten seconds old, but its ID is missing. Does grading begin?\n\n"
+                f"Evidence: {grade}"
             ),
         }
 
@@ -306,9 +306,9 @@ class CoachStore:
         cleanup = self._evidence(session, "cleanup")
         retry = session.retry_status if session.retry_status != "not asked" else "not needed"
         return (
-            f"**Debrief:** initial prediction {session.initial_status}; equality retry {retry}; "
-            f"fresh case (missing ID) {session.fresh_status}.\n"
-            f"\n**Verified code:** {grade} raises 'This interview has expired. Start a new one.' when the session is "
+            f"Debrief: initial prediction {session.initial_status}; equality retry {retry}; "
+            f"fresh case (missing ID) {session.fresh_status}.\n\n"
+            f"Verified code: {grade} raises 'This interview has expired. Start a new one.' when the session is "
             f"missing or elapsed >= 3,600 seconds; {cleanup} clears expired sessions on start.\n\n"
             "Your explanations and design reflections are not auto-graded. "
             "Send \"coach\" to practice again, or a public GitHub repository URL for the five-question interview."
