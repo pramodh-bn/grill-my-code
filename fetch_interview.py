@@ -200,7 +200,7 @@ class InterviewStore:
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         if self._cards:
             metadata = questions_card(scope, result["questions"], str(uuid4()))
-            text = f"5 questions on {scope}. Tap a button or reply with numbered answers."
+            text = "Tap a button or reply with numbered answers."
             return CardReply(text=text, metadata=metadata)
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 

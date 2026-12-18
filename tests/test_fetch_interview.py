@@ -78,7 +78,7 @@ class FetchInterviewTests(unittest.TestCase):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
         self.assertIsInstance(reply, CardReply)
-        self.assertIn('5 questions on example/repo.', reply.text)
+        self.assertEqual(reply.text, 'Tap a button or reply with numbered answers.')
         self.assertEqual(reply.metadata['card_kind'], 'custom')
         self.assertEqual(reply.metadata['card_protocol_version'], '1')
         self.assertEqual(reply.metadata['requires_card_interaction'], 'true')
