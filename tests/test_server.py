@@ -37,7 +37,7 @@ class ServerTests(unittest.TestCase):
             scored = server.grade_interview(session['sessionId'], {'answers': [{'questionId': 'F0', 'text': '12 seconds'}]})
             self.assertEqual((scored['surfaced'], scored['asked'], scored['score']), (1, 5, .2))
             self.assertEqual(scored['details'][0]['citation']['url'], ITEM['citation'])
-            fetch.assert_called_once_with('example', 'public', pinned_commit=COMMIT)
+            fetch.assert_called_once_with('example', 'public', pinned_commit=COMMIT, lens='general')
 
     def test_changed_evidence_refuses_all_scores(self):
         result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
@@ -49,12 +49,31 @@ class ServerTests(unittest.TestCase):
 
     def test_invalid_lens_and_answer_id_rejected(self):
         with self.assertRaises(ValueError):
-            server.start_interview({'repoUrl': REPO, 'lens': 'security', 'questionCount': 5})
+            server.start_interview({'repoUrl': REPO, 'lens': 'database', 'questionCount': 5})
         result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}
         with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': SOURCE})):
             session = server.start_interview({'repoUrl': REPO, 'lens': 'general', 'questionCount': 5})
         with self.assertRaises(ValueError):
             server.grade_interview(session['sessionId'], {'answers': [{'questionId': 'other', 'text': '12'}]})
+
+    def test_system_design_lens_hides_fact_values_and_excludes_reflection_from_score(self):
+        questions = []
+        for i in range(5):
+            item = {**ITEM, 'id': f'F{i}', 'kind': 'reflection' if i == 4 else 'fact'}
+            questions.append(item)
+        result = {**RESULT, 'lens': 'system-design', 'questions': questions}
+        source = ''.join(f'TIMEOUT = 12\n' for _ in range(5))
+        with patch.object(server, 'run_with_evidence', return_value=(result, {'app/config.py': source})) as run, \
+             patch.object(server, 'fetch_sources', return_value=(COMMIT, {'app/config.py': source}, False)) as fetch:
+            session = server.start_interview({'repoUrl': REPO, 'lens': 'system-design', 'questionCount': 5})
+            self.assertNotIn('"value"', json.dumps(session))
+            self.assertEqual([q['kind'] for q in session['questions']], ['fact'] * 4 + ['reflection'])
+            scored = server.grade_interview(session['sessionId'], {'answers': [
+                {'questionId': f'F{i}', 'text': '12'} for i in range(4)
+            ]})
+            self.assertEqual((scored['surfaced'], scored['asked'], scored['score']), (4, 4, 1))
+            run.assert_called_once_with(REPO, 'system-design')
+            fetch.assert_called_once_with('example', 'public', pinned_commit=COMMIT, lens='system-design')
 
     def test_http_start_hides_fact_value(self):
         result = {**RESULT, 'questions': [{**ITEM, 'id': f'F{i}'} for i in range(5)]}

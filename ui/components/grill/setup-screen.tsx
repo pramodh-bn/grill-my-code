@@ -101,6 +101,12 @@ function HowItWorks() {
       </h2>
       <ul className="flex flex-col gap-3 text-sm leading-relaxed">
         <li>
+          <span className="font-medium">Pick a lens.</span>{' '}
+          <span className="text-muted-foreground">
+            General, Backend, Frontend, Security, or Design defense changes which verified facts come first.
+          </span>
+        </li>
+        <li>
           <span className="font-medium">Start with the facts.</span>{' '}
           <span className="text-muted-foreground">
             Five questions about defaults, limits, and timeouts pull you into the parts of the codebase that matter first.

@@ -1,6 +1,6 @@
 import { getLens } from '@/lib/interview/lenses'
 import type { Lens } from '@/lib/interview/types'
-import { DemoBadge, PreviewTag } from './demo-badge'
+import { DemoBadge } from './demo-badge'
 
 interface SessionBarProps {
   repoLabel: string
@@ -24,7 +24,6 @@ export function SessionBar({ repoLabel, lens, commit, elapsedSeconds, isDemo, mo
           <dt className="text-muted-foreground">lens</dt>
           <dd className="flex items-center gap-1.5 text-foreground">
             {lensDef.title}
-            {!lensDef.matchesCli && <PreviewTag />}
           </dd>
         </div>
         <div className="flex items-center gap-1.5">

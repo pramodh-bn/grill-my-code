@@ -81,11 +81,14 @@ Nebius may return `finish_reason=length` and no answer even with the fast model.
 ```powershell
 Copy-Item .env.example .env  # only if .env does not already exist; edit .env privately
 uv run --env-file .env python grill.py https://github.com/pramodh-bn/conversation-sparring --interview
+uv run --env-file .env python grill.py https://github.com/pramodh-bn/conversation-sparring --lens backend --interview
 uv run --env-file .env python -m unittest discover -s tests -q
 uv run --env-file .env python server.py
 ```
 
 `--interview` asks each of the five questions in the terminal, shows its pinned citation, and reveals expected facts only after all answers. It refetches the same pinned commit before grading and refuses a score if any cited evidence fails. The CLI prints generation stage times and machine time for the evidence recheck and scoring, excluding the time spent typing answers. Press Ctrl+C to stop without a score. Running without `--interview` keeps the JSON output for scripts. No model call is made to judge answers.
+
+`--lens` selects **general**, **backend**, **frontend**, **security**, or **system-design**. The lens changes file ranking, candidate filtering, and the model's question wording, but every scored answer is still tied to one verified source line. Security asks only for control values visible in code and never infers a vulnerability. System-design returns four line-verified facts plus one ungraded reflection prompt, so the score denominator is four.
 
 ## Run the local web app
 
@@ -103,7 +106,7 @@ npm install --no-package-lock
 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-Open `http://127.0.0.1:3000`, paste a public `https://github.com/owner/repo` URL, and select **General**. The other lenses are visible previews and cannot be selected in live mode. The Next server proxies `/api` to Python at `http://127.0.0.1:8000` by default; set `GRILL_API_URL` on the Next process to point it at another trusted backend. Keep the Fireworks key only in the Python process. On Windows, the exported pnpm command might not be available; npm install works with the provided package manifest and does not create a lockfile when run as shown. Run `npx tsc --noEmit` and `npm run build` in `ui` for frontend checks.
+Open `http://127.0.0.1:3000`, paste a public `https://github.com/owner/repo` URL, and select **General**, **Backend**, **Frontend**, **Security**, or **Design defense**. The Next server proxies `/api` to Python at `http://127.0.0.1:8000` by default; set `GRILL_API_URL` on the Next process to point it at another trusted backend. Keep the Fireworks key only in the Python process. On Windows, the exported pnpm command might not be available; npm install works with the provided package manifest and does not create a lockfile when run as shown. Run `npx tsc --noEmit` and `npm run build` in `ui` for frontend checks.
 
 The local API uses in-memory sessions and a loopback bind, so this is a **local integration**, not a production deployment recipe. A public deployment needs a persistent or stateless session strategy, separate backend hosting, abuse controls, and explicit approval before publishing or pushing a remote. There is no live public URL yet.
 

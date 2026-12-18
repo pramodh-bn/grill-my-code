@@ -13,16 +13,3 @@ export function DemoBadge({ className, label = 'Demo data' }: { className?: stri
     </span>
   )
 }
-
-export function PreviewTag({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground',
-        className,
-      )}
-    >
-      UI preview
-    </span>
-  )
-}

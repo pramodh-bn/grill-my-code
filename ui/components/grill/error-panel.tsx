@@ -19,7 +19,7 @@ const COPY: Record<InterviewErrorCode, { title: string; guidance: string; retrya
   },
   insufficient_facts: {
     title: 'Not enough verified facts',
-    guidance: 'A question is only asked when its fact matches a source line exactly. Too few did, so no interview was created rather than padding it with guesses.',
+    guidance: 'A question is only asked when its fact matches a source line exactly. Too few did, so no interview was created rather than padding it with guesses. If you selected a specialized lens, try General.',
     retryable: false,
   },
   provider_failure: {

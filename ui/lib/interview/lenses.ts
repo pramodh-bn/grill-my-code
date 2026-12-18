@@ -18,26 +18,26 @@ export const LENSES: LensDefinition[] = [
   {
     id: 'backend',
     title: 'Backend',
-    summary: 'Server behavior and configuration: handlers, queues, retries, env defaults.',
-    matchesCli: false,
+    summary: 'Server and service behavior: handlers, queues, retries, caches, and runtime limits.',
+    matchesCli: true,
   },
   {
     id: 'frontend',
     title: 'Frontend',
-    summary: 'UI behavior and client defaults: debounce windows, page sizes, cache lifetimes.',
-    matchesCli: false,
+    summary: 'Client behavior: debounce windows, page sizes, cache lifetimes, and UI limits.',
+    matchesCli: true,
   },
   {
     id: 'security',
     title: 'Security',
-    summary: 'Verified controls only — token lifetimes, input limits, hashing settings. Never labels a vulnerability without evidence.',
-    matchesCli: false,
+    summary: 'Verified control values: token lifetimes, input limits, hashing settings. No vulnerability claims.',
+    matchesCli: true,
   },
   {
     id: 'system-design',
     title: 'Design defense',
-    summary: 'Architecture choices visible in code, plus one ungraded reflection prompt to open follow-up discussion.',
-    matchesCli: false,
+    summary: 'Four line-verified architecture facts plus one ungraded reflection prompt.',
+    matchesCli: true,
   },
 ]
 

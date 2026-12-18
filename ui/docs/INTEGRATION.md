@@ -16,13 +16,13 @@ components/grill/
   session-bar.tsx                   repo · lens · pinned commit · elapsed time
   setup-screen.tsx                  hero, form, side panel (how-it-works / progress / error)
     repo-url-field.tsx              https://github.com/owner/repo input + inline validation
-    lens-picker.tsx                 five lens cards; non-General marked "UI preview"
+    lens-picker.tsx                 five live lens cards
     generation-progress.tsx         fetch / scan / select / verify steps, aria-live
     error-panel.tsx                 one panel per InterviewErrorCode, retry where useful
   interview-screen.tsx              one question at a time, 1/5 bar, Back/Next/Submit
   results-screen.tsx                surfaced / asked, server %, per-question breakdown
   source-citation.tsx               path:line @ commit, redacted until graded
-  demo-badge.tsx                    DemoBadge, PreviewTag
+  demo-badge.tsx                    DemoBadge
 lib/interview/
   types.ts                          browser ↔ server contract (the source of truth)
   adapter.ts                        startInterview / gradeInterview — the ONLY data entry point
@@ -42,9 +42,10 @@ Response: `StartInterviewResponse` —
 `{ sessionId, commit, elapsedSeconds, partialScan, questions: [{ id, text, citation, path, line, kind? }] }`
 
 - Must **not** include fact values or scoring keys.
-- `lens` is accepted now; the CLI only implements `general`. Until lens-specific
-  selection exists, either fall back to general or return an error — the UI
-  already labels other lenses as previews.
+- `lens` is live for `general`, `backend`, `frontend`, `security`, and
+  `system-design`. Lens relevance is determined server-side; if a repository has
+  fewer than five verified lens facts, return `insufficient_facts` rather than
+  silently falling back to general.
 - `kind: "reflection"` is optional, ungraded, and only used for Design defense.
 - Live generation is one request. The UI displays an elapsed timer and spinner;
   per-stage progress requires a future event stream. The CLI reports stage timings.

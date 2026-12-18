@@ -245,7 +245,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("Score: 1/5", "\n".join(printed))
         self.assertIn("Generation stages: fetch 0.050s, scan 0.010s, model 0.140s, verify 0.000s", "\n".join(printed))
         self.assertIn("Machine timing (excludes answering):", "\n".join(printed))
-        fetch_sources.assert_called_once_with("a", "b", pinned_commit=commit)
+        fetch_sources.assert_called_once_with("a", "b", pinned_commit=commit, lens="general")
 
     @patch("grill.fetch_sources")
     @patch("grill.run_with_evidence")

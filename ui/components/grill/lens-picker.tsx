@@ -4,7 +4,6 @@ import { forwardRef } from 'react'
 import { LENSES } from '@/lib/interview/lenses'
 import type { Lens } from '@/lib/interview/types'
 import { cn } from '@/lib/utils'
-import { PreviewTag } from './demo-badge'
 
 interface LensPickerProps {
   value: Lens
@@ -22,13 +21,12 @@ export const LensPicker = forwardRef<HTMLFieldSetElement, LensPickerProps>(funct
       <legend className="mb-3 flex w-full flex-wrap items-baseline justify-between gap-2 text-sm font-medium">
         Interview lens
         <span className="text-xs font-normal text-muted-foreground">
-          Only General is live. Other lenses are previews.
+          Each lens changes which verified facts are prioritized.
         </span>
       </legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {LENSES.map((lens) => {
           const selected = lens.id === value
-          const unavailable = !isDemo && !lens.matchesCli
           return (
             <label
               key={lens.id}
@@ -40,7 +38,7 @@ export const LensPicker = forwardRef<HTMLFieldSetElement, LensPickerProps>(funct
             >
               <input
                 type="radio"
-                disabled={unavailable}
+                disabled={!isDemo && !lens.matchesCli}
                 name="lens"
                 value={lens.id}
                 checked={selected}
@@ -60,7 +58,6 @@ export const LensPicker = forwardRef<HTMLFieldSetElement, LensPickerProps>(funct
                   </span>
                   {lens.title}
                 </span>
-                {!lens.matchesCli && <PreviewTag />}
               </span>
               <span className="text-pretty text-sm leading-relaxed text-muted-foreground">{lens.summary}</span>
             </label>

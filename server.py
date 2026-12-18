@@ -12,7 +12,8 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
-from grill import Fact, GateError, Question, fetch_sources, parse_repo_scope, run_with_evidence, score_answers
+from grill import (Fact, GateError, LENS_IDS, Question, fetch_sources, parse_repo_scope,
+                  run_with_evidence, score_answers)
 import luxor_sandbox
 
 SESSION_TTL = 60 * 60
@@ -31,6 +32,7 @@ class Session:
     created: float
     prefix: str = ""
     sources: dict[str, str] = field(default_factory=dict)
+    lens: str = "general"
 
 
 def error_for(exc: GateError) -> tuple[int, str]:
@@ -48,13 +50,16 @@ def error_for(exc: GateError) -> tuple[int, str]:
 
 def start_interview(body: dict) -> dict:
     repo_url = body.get("repoUrl")
-    if not isinstance(repo_url, str) or len(repo_url) > 300 or body.get("lens") != "general" or body.get("questionCount") != 5:
-        raise ValueError("Enter a public repository URL and select the General lens (five questions).")
+    lens = body.get("lens")
+    if (not isinstance(repo_url, str) or len(repo_url) > 300 or lens not in LENS_IDS
+            or body.get("questionCount") != 5):
+        raise ValueError("Enter a public repository URL and select a supported lens (five questions).")
     owner, repo, prefix = parse_repo_scope(repo_url)
-    result, sources = run_with_evidence(repo_url)
+    result, sources = run_with_evidence(repo_url, lens)
     questions = tuple(
         Question(item["question"], Fact(item["id"], item["path"], item["line"], item["value"],
-                                        sources[item["path"]].splitlines()[item["line"] - 1], ""), item["citation"])
+                                        sources[item["path"]].splitlines()[item["line"] - 1], ""),
+                 item["citation"], item.get("kind", "fact"))
         for item in result["questions"]
     )
     session_id = secrets.token_urlsafe(32)
@@ -65,7 +70,7 @@ def start_interview(body: dict) -> dict:
                 del _sessions[key]
         if len(_sessions) >= MAX_SESSIONS:
             del _sessions[next(iter(_sessions))]
-        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix, sources)
+        _sessions[session_id] = Session(owner, repo, result["commit"], questions, now, prefix, sources, lens)
     return {
         "sessionId": session_id,
         "commit": result["commit"],
@@ -73,7 +78,8 @@ def start_interview(body: dict) -> dict:
         **({"modelRun": result["model_run"]} if "model_run" in result else {}),
         "partialScan": result["partial_scan"],
         "questions": [{"id": q.fact.id, "text": q.text, "path": q.fact.path, "line": q.fact.line,
-                       "citation": {"label": f"{q.fact.path}:{q.fact.line}", "url": q.url}, "kind": "fact"} for q in questions],
+                       "citation": {"label": f"{q.fact.path}:{q.fact.line}", "url": q.url}, "kind": q.kind}
+                      for q in questions],
     }
 
 
@@ -88,21 +94,24 @@ def grade_interview(session_id: str, body: dict) -> dict:
         or not isinstance(item.get("text"), str) or len(item["text"]) > 5000 for item in answers
     ):
         raise ValueError("Send up to five answers, each with a question ID and text (up to 5000 characters).")
+    fact_ids = {q.fact.id for q in session.questions if q.kind == "fact"}
     if len({item["questionId"] for item in answers}) != len(answers) or any(
-        item["questionId"] not in {q.fact.id for q in session.questions} for item in answers
+        item["questionId"] not in fact_ids for item in answers
     ):
         raise ValueError("Answer IDs must be unique and belong to this interview.")
     if session.prefix:
-        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit, prefix=session.prefix)
+        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit,
+                                           prefix=session.prefix, lens=session.lens)
     else:
-        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit)
+        commit, sources, _ = fetch_sources(session.owner, session.repo, pinned_commit=session.commit, lens=session.lens)
     if commit != session.commit:
         raise GateError("Pinned commit changed; cannot score.")
     result = score_answers(list(session.questions), {a["questionId"]: a["text"] for a in answers}, sources)
+    fact_questions = [q for q in session.questions if q.kind == "fact"]
     return {"surfaced": result["surfaced"], "asked": result["asked"], "score": result["score"],
             "details": [{"questionId": q.fact.id, "surfaced": detail["surfaced"], "fact": q.fact.value,
                          "citation": {"label": f"{q.fact.path}:{q.fact.line}", "url": q.url}}
-                        for q, detail in zip(session.questions, result["details"])]}
+                        for q, detail in zip(fact_questions, result["details"])]}
 
 
 def run_sandbox(session_id: str) -> dict:
