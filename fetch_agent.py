@@ -38,7 +38,11 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
     selection = None
     for block in message.content:
         if isinstance(block, MetadataContent):
+            ctx.logger.info("metadata content: %r", str(block.metadata)[:600])
             response = extract_card_response(block)
+            if response is not None:
+                ctx.logger.info("card response: selection=%r text=%r cancelled=%r",
+                                response.selection, response.text, response.cancelled)
             if response and response.selection:
                 selection = dict(response.selection)
                 break
