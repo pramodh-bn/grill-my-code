@@ -50,7 +50,7 @@ def verify_lines(source: str, needles: dict[str, str]) -> dict[str, tuple[int, s
 
 def evidence(lines: dict[str, tuple[int, str]], key: str) -> str:
     number, text = lines[key]
-    return f"{SOURCE_NAME}:{number} `{text}`"
+    return f"{SOURCE_NAME}:{number} — {text}"
 
 
 def session_expiry_branch(source: str) -> BranchSet:

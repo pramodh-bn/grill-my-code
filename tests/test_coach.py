@@ -112,10 +112,11 @@ class CoachTests(unittest.TestCase):
     def test_nebius_phrasing_is_used_and_invalid_output_falls_back(self):
         proof = {'provider': 'Nebius Token Factory', 'model': 'served/model', 'latencyMs': 800, 'completionTokens': 21}
         custom = ('Your session is still alive and you submit at exactly 3,600 seconds. '
-                  'Does grading begin? See server.py:6 for the comparison.')
+                  'Does grading begin? See `server.py:6` for the `comparison`.')
         store = CoachStore(phrase_fn=lambda prompt: (custom, proof), source_reader=lambda: SOURCE)
         reply = store.start('sender-a')
-        self.assertIn(custom, reply)
+        self.assertIn('See server.py:6 for the comparison.', reply)
+        self.assertNotIn('`', reply)
         self.assertNotIn('Coach phrasing', reply)
         self.assertNotIn('served/model', reply)
 

@@ -49,6 +49,11 @@ def collapse_repeated_question(text: str) -> str:
     return " ".join(parts)
 
 
+def strip_markdown(text: str) -> str:
+    """ASI:One shows markdown markers literally; send plain text."""
+    return text.replace("`", "").replace("**", "")
+
+
 def verified_session_lines(source: str) -> dict[str, tuple[int, str]]:
     """Find and verify the exact session-expiry lines cited by the coach."""
     lines = source.splitlines()
@@ -180,7 +185,7 @@ class CoachStore:
     @staticmethod
     def _evidence(session: CoachSession, key: str) -> str:
         number, text = session.lines[key]
-        return f"server.py:{number} `{text}`"
+        return f"server.py:{number} — {text}"
 
     def _templates(self, session: CoachSession) -> dict[str, str]:
         grade = self._evidence(session, "grade")
@@ -237,7 +242,7 @@ class CoachStore:
         except Exception:
             return template + "\n(Nebius phrasing unavailable; verified template used.)", None
         text = " ".join(text.split())
-        text = collapse_repeated_question(text)
+        text = strip_markdown(collapse_repeated_question(text))
         if not text or len(text) > 700 or any(token.lower() not in text.lower() for token in required):
             return template, None
         return text, proof
@@ -285,7 +290,7 @@ class CoachStore:
             verdict = ("Correct" if session.fresh_status == "correct"
                        else "Unclear" if session.fresh_status == "unclear" else "Not quite")
             return (
-                f"{verdict}: when the ID is missing, `session is None` is true before elapsed is compared, "
+                f"{verdict}: when the ID is missing, the session is None check is true before elapsed is compared, "
                 f"so grading raises the expired error ({grade}).\n\n"
                 "What would you check before predicting the result?"
             )
