@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 from time import monotonic
 import zlib
 
@@ -102,22 +103,64 @@ def run_pinned_check(owner: str, repo: str, commit: str, sources: dict[str, str]
 def format_result(result: dict) -> str:
     if not result.get("ran"):
         return f"Luxor sandbox: not run ({result.get('reason', 'unavailable')})."
-    status = "timed out" if result.get("timedOut") else f"exit {result['exitCode']}"
-    where = ("on prototype server.py" if result.get("commit") == "local"
-             else f"at commit {result['commit'][:7]}")
-    lines = [
-        f"Luxor sandbox check {where}: {status} in {result['durationSeconds']}s.",
-        f"Command: {result['command']}",
-    ]
-    if result.get("exitCode") in EXIT_REASONS:
-        lines.append("Reason: " + EXIT_REASONS[result["exitCode"]])
-    stdout = "\n".join(
-        line for line in (result.get("stdout") or "").splitlines() if not line.startswith("GRILL_COMMAND: ")
-    ).strip()
-    stderr = (result.get("stderr") or "").strip()
-    output = "\n".join(part for part in (stdout, stderr) if part)
-    if output:
-        lines.append("Output:\n" + output[-500:].replace("\r", ""))
+    if result.get("commit") == "local":
+        status = "timed out" if result.get("timedOut") else f"exit {result['exitCode']}"
+        lines = [
+            f"Luxor sandbox check on prototype server.py: {status} in {result['durationSeconds']}s.",
+            f"Command: {result['command']}",
+        ]
+        stdout = "\n".join(
+            line for line in (result.get("stdout") or "").splitlines() if not line.startswith("GRILL_COMMAND: ")
+        ).strip()
+        stderr = (result.get("stderr") or "").strip()
+        output = "\n".join(part for part in (stdout, stderr) if part)
+        if output:
+            lines.append("Output:\n" + output[-500:].replace("\r", ""))
+        return "\n".join(lines)
+    return _format_pinned(result)
+
+
+def _clean_output(stdout: str, stderr: str) -> str:
+    lines = []
+    for line in (stdout + "\n" + stderr).splitlines():
+        text = line.strip()
+        if not text or text.startswith("GRILL_COMMAND:") or set(text) <= {"-"}:
+            continue
+        if re.match(r"^\d+\.\d+\.\d+\.\d+ - - \[", text):
+            continue
+        lines.append(text)
+    return " | ".join(lines[-6:])[:400]
+
+
+def _format_pinned(result: dict) -> str:
+    duration = result["durationSeconds"]
+    command = result["command"]
+    stdout = result.get("stdout") or ""
+    stderr = result.get("stderr") or ""
+    combined = stdout + "\n" + stderr
+    tests = re.search(r"Ran (\d+) tests?", combined)
+    where = f"at commit {result['commit'][:7]}"
+    if result.get("timedOut"):
+        summary = f"Luxor sandbox check timed out after {duration}s ({where})."
+    elif result.get("exitCode") == 0:
+        if tests:
+            summary = (f"Luxor sandbox check passed: ran {tests.group(1)} repository tests in a fresh VM "
+                       f"({duration}s, exit 0, {where}).")
+        else:
+            summary = (f"Luxor sandbox check passed: {command} completed in a fresh VM "
+                       f"({duration}s, exit 0, {where}).")
+    else:
+        code = result.get("exitCode")
+        reason = EXIT_REASONS.get(code, "")
+        if "ModuleNotFoundError" in combined:
+            reason = "a Python dependency is missing in the VM image"
+        elif not reason:
+            reason = f"{command} failed"
+        summary = f"Luxor sandbox check failed (exit {code}, {duration}s, {where}): {reason}."
+    lines = [summary, f"Command: {command}"]
+    cleaned = _clean_output(stdout, stderr)
+    if cleaned:
+        lines.append(f"Output: {cleaned}")
     return "\n".join(lines)
 
 

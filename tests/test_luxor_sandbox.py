@@ -110,7 +110,7 @@ class LuxorSandboxTests(unittest.TestCase):
             'ran': True, 'command': 'python3 -m compileall -q .', 'commit': 'a' * 40,
             'exitCode': 1, 'durationSeconds': 2.5, 'stdout': '', 'stderr': 'SyntaxError',
         })
-        self.assertIn('exit 1 in 2.5s', text)
+        self.assertIn('Luxor sandbox check failed (exit 1, 2.5s, at commit aaaaaaa)', text)
         self.assertIn('SyntaxError', text)
         self.assertIn('not run', luxor_sandbox.format_result({'ran': False, 'reason': 'x'}))
         local = luxor_sandbox.format_result({
@@ -122,7 +122,6 @@ class LuxorSandboxTests(unittest.TestCase):
             'ran': True, 'command': 'auto-detected in Luxor VM', 'commit': 'a' * 40,
             'exitCode': 91, 'durationSeconds': 1.0, 'stdout': '', 'stderr': '',
         })
-        self.assertIn('Reason:', capped)
         self.assertIn('download failed or the archive exceeded the 25 MB cap', capped)
 
     def test_session_boundary_check_requires_key(self):

@@ -125,7 +125,7 @@ class FetchInterviewTests(unittest.TestCase):
         self.store.handle('sender-a', URL)
         reply = self.store.handle('sender-a', '@grillmycode sandbox')
         self.assertIn('Luxor sandbox check', reply)
-        self.assertIn('at commit aaaaaaa: exit 0 in 4.2s.', reply)
+        self.assertIn('Luxor sandbox check passed: ran 2 repository tests in a fresh VM (4.2s, exit 0, at commit aaaaaaa).', reply)
         self.assertIn('Command: python3 -m unittest discover -s tests -q', reply)
         self.assertIn('OK', reply)
         self.assertEqual(self.sandbox_calls, [('example', 'repo', COMMIT, SOURCES)])
