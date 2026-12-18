@@ -51,7 +51,7 @@ class FetchInterviewTests(unittest.TestCase):
             self.assertIn(f'{index}. {item["question"]}', reply)
             self.assertIn(f'{item["path"]}:{item["line"]}', reply)
             self.assertNotIn(item['citation'], reply)
-            self.assertIn('https://is.gd/test', reply)
+        self.assertNotIn('http', reply)
         self.assertIn('sandbox', reply)
 
     def test_proof_command_shows_model_tokens_commit_and_scan(self):
@@ -67,7 +67,8 @@ class FetchInterviewTests(unittest.TestCase):
         reply = self.store.handle('sender-a', 'links')
         self.assertIn('Source links at commit aaaaaaa', reply)
         for item in ITEMS:
-            self.assertIn(item['citation'], reply)
+            self.assertIn(f'{item["path"]}:{item["line"]}', reply)
+            self.assertIn('https://is.gd/test', reply)
 
     def test_numbered_answers_are_graded_after_pinned_recheck(self):
         self.store.handle('sender-a', URL)

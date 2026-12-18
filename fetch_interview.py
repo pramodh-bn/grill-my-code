@@ -156,12 +156,9 @@ class InterviewStore:
         )
         scope = f"{owner}/{repo}" + (f"/{prefix}" if prefix else "")
         lines = [f"5 questions on {scope}."]
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            shorts = list(pool.map(self._shorten, [item["citation"] for item in result["questions"]]))
-        for index, (item, short) in enumerate(zip(result["questions"], shorts), start=1):
-            link = f" — {short}" if short else ""
-            lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}{link}")
-        footer = "Reply like \"1) 30 seconds 2) ...\". Commands: links · sandbox · proof."
+        for index, item in enumerate(result["questions"], start=1):
+            lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}")
+        footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         meta = ""
         if model_run:
             meta = (f"\n\n{model_run.get('provider', '')} {model_run.get('model', result.get('model'))} · "
@@ -171,9 +168,12 @@ class InterviewStore:
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer + meta
 
     def _links(self, session: Session) -> str:
+        urls = [question.url for question in session.questions]
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            shorts = list(pool.map(self._shorten, urls))
         lines = [f"Source links at commit {session.commit[:7]}:"]
-        for index, question in enumerate(session.questions, start=1):
-            lines.append(f"{index}. {question.fact.path}:{question.fact.line}\n{question.url}")
+        for index, (question, short) in enumerate(zip(session.questions, shorts), start=1):
+            lines.append(f"{index}. {question.fact.path}:{question.fact.line}\n{short or question.url}")
         return "\n\n".join(lines)
 
     def _proof(self, session: Session) -> str:
