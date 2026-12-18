@@ -67,9 +67,11 @@ LENS_FACT_KEYWORDS = {
         "phrase", "word", "words", "size", "width", "height", "image", "img", "role",
     ),
     "security": (
-        "auth", "security", "session", "token", "jwt", "password", "hash", "hashing", "crypto", "cipher",
-        "salt", "cookie", "csrf", "cors", "permission", "role", "scope", "ttl", "expiration", "rate",
-        "limit", "header", "allowlist", "denylist", "sanitize", "valid",
+        "auth", "security", "token", "jwt", "password", "passwd", "hash", "hashing", "hmac", "crypto",
+        "cipher", "salt", "cookie", "csrf", "cors", "permission", "allowlist", "denylist", "sanitize",
+        "secret", "credential", "authorization", "encrypt", "ttl", "session_ttl",
+        "session_expir", "max_body", "max_sessions", "max_requests", "max_login", "rate_limit",
+        "status_code", "security boundary", "environment secret",
     ),
     "system-design": (
         "config", "settings", "main", "index", "server", "service", "worker", "queue", "pool", "cache",
@@ -356,6 +358,9 @@ GET_DEFAULT = re.compile(rf"\.get\(\s*['\"][^'\"]+['\"]\s*,\s*({LITERAL})\s*\)")
 OR_FALLBACK = re.compile(rf"(?:\bor\s+|\?\?|\|\|)\s*({LITERAL})")
 UNWRAP_OR = re.compile(rf"\.unwrap_or\(\s*({LITERAL})\s*\)")
 DURATION_LITERAL = re.compile(r"(?:from_secs|from_millis|from_micros|from_nanos)\(\s*(\d+(?:\.\d+)?)\s*\)")
+HTTP_STATUS = re.compile(r"\bstatus_code\s*=\s*(\d{3})\b")
+ENV_SECRET = re.compile(r"(?:os\.)?(?:environ\.get|getenv)\(\s*(['\"])([A-Za-z_][A-Za-z0-9_]*)\1")
+SECRET_NAME_WORDS = ("KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH")
 
 
 def non_code_lines(path: str, content: str) -> tuple[set[int], dict[int, int]]:
@@ -463,9 +468,15 @@ def find_candidates(sources: dict[str, str], lens: str = "general") -> list[Fact
             matches += [("fallback", match.group(1)) for match in UNWRAP_OR.finditer(executable)]
             if any(word in executable.lower() for word in SETTING_WORDS):
                 matches += [("duration default", match.group(1)) for match in DURATION_LITERAL.finditer(executable)]
+            if lens == "security":
+                matches += [("security boundary", match.group(1)) for match in HTTP_STATUS.finditer(executable)]
+                for match in ENV_SECRET.finditer(executable):
+                    name = match.group(2)
+                    if any(word in name.upper() for word in SECRET_NAME_WORDS):
+                        matches.append(("environment secret", f"{match.group(1)}{name}{match.group(1)}"))
             for kind, value in matches:
                 # Repeated fallback expressions should not become separate interview topics.
-                identity = (path, stripped, value)
+                identity = (kind, value) if lens == "security" and kind == "environment secret" else (path, stripped, value)
                 if identity in seen:
                     continue
                 fact = Fact(f"F{len(facts) + 1}", path, number, value, line, kind)
@@ -527,8 +538,9 @@ LENS_PROMPT_RULES = {
         "and UI limits. "
     ),
     "security": (
-        "Prioritize verified controls only: token lifetimes, input limits, hashing or signing settings, "
-        "and permission boundaries. Never infer or label a vulnerability; ask only for values the cited line proves. "
+        "Prioritize verified controls only: token lifetimes, required secret environment names, input limits, "
+        "hashing or signing settings, and permission or error boundaries. Never infer or label a vulnerability; "
+        "ask only for values the cited line proves. "
     ),
     "system-design": (
         "Select four line-verified architecture facts and one distinct fact for an open-ended reflection question. "

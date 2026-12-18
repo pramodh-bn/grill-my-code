@@ -39,6 +39,28 @@ class LensSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(GateError, "Select general, backend"):
             find_candidates(LENS_SOURCES, lens="database")
 
+    def test_security_lens_mines_secret_env_names_and_http_boundaries(self):
+        sources = {
+            "app/server.py": (
+                'raise HTTPException(status_code=404, detail="unknown session")\n'
+                'raise HTTPException(status_code=422, detail="text must not be empty")\n'
+                'role="img"\n'
+            ),
+            "app/client.py": (
+                'key = os.environ.get("API_KEY", "")\n'
+                'other = os.environ.get("API_KEY")\n'
+                'max_retries=0\n'
+            ),
+        }
+        facts = find_candidates(sources, lens="security")
+        values = [fact.value for fact in facts]
+        self.assertIn('"API_KEY"', values)
+        self.assertIn("404", values)
+        self.assertIn("422", values)
+        self.assertEqual(values.count('"API_KEY"'), 1)
+        self.assertNotIn('"img"', values)
+        self.assertNotIn("0", values)
+
 
 class LensPromptTests(unittest.TestCase):
     def test_security_prompt_never_asks_for_vulnerability_inference(self):

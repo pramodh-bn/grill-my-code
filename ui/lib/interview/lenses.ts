@@ -30,7 +30,7 @@ export const LENSES: LensDefinition[] = [
   {
     id: 'security',
     title: 'Security',
-    summary: 'Verified control values: token lifetimes, input limits, hashing settings. No vulnerability claims.',
+    summary: 'Verified controls: token lifetimes, secret env names, input limits, error boundaries. No vulnerability claims.',
     matchesCli: true,
   },
   {
