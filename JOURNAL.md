@@ -245,6 +245,8 @@ Live card test on `pramodh-bn/grill-my-code`: the card rendered and the "Run san
 
 Removed the remaining model/commit footer from card and text replies and the "Coach phrasing" model line from the coach start; model, latency, tokens, commit, and scan stats are only shown by the `proof` command. Commit `80efad8`.
 
+ASI:One screenshot confirmed the CustomCard renders cleanly: title, five numbered questions, muted `path:line`, divider, Source links / Run sandbox / Proof buttons, and the reply hint. The intro text above the card repeated the title, so it was trimmed to "Tap a button or reply with numbered answers." Commit `3d1ccc9`.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
