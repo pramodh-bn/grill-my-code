@@ -243,6 +243,8 @@ Five-question replies now send a CustomCard via `MetadataContent` (`card_kind: c
 
 Live card test on `pramodh-bn/grill-my-code`: the card rendered and the "Run sandbox" button routed correctly. The pinned Luxor check ran the repo's own unittest suite in the VM: 102 tests passed, exit 0 in 1.97s. The raw log confused the builder, so pinned sandbox results are now summarized in plain language ("Luxor sandbox check passed: ran 102 repository tests in a fresh VM (1.97s, exit 0, at commit a3dcb26).") with HTTP access-log lines and separators stripped. Commit `9475fa9`.
 
+Removed the remaining model/commit footer from card and text replies and the "Coach phrasing" model line from the coach start; model, latency, tokens, commit, and scan stats are only shown by the `proof` command. Commit `80efad8`.
+
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
