@@ -35,21 +35,30 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
     # The acknowledgement precedes network retrieval; ASI:One need not wait in silence.
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=message.msg_id))
     text = " ".join(item.text for item in message.content if isinstance(item, TextContent))
-    action = None
+    selection = None
     for block in message.content:
         if isinstance(block, MetadataContent):
             response = extract_card_response(block)
-            if response and response.selection and isinstance(response.selection.get("action"), str):
-                action = response.selection["action"]
-    if action is None and text.strip().startswith("{"):
+            if response and response.selection:
+                selection = dict(response.selection)
+                break
+    if selection is None and text.strip().startswith("{"):
         try:
             parsed = json.loads(text)
-            if isinstance(parsed, dict) and isinstance(parsed.get("action"), str):
-                action = parsed["action"]
+            if isinstance(parsed, dict):
+                selection = parsed
         except ValueError:
             pass
-    if action:
-        text = action
+    if selection:
+        answers = []
+        for index in range(1, 6):
+            value = selection.get(f"q{index}")
+            if value is not None and str(value).strip():
+                answers.append(f"{index}) {str(value).strip()}")
+        if answers:
+            text = "\n".join(answers)
+        elif isinstance(selection.get("action"), str):
+            text = selection["action"]
     ctx.logger.info("chat message received: %r", text[:160])
     if not text.strip():
         reply = "Send one public GitHub repository URL to get five source-verified interview questions."
@@ -63,7 +72,9 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
             # Provider and unsupported-repository failures become clear user-facing messages.
             reply = f"I could not build the question set: {exc}"
     if isinstance(reply, CardReply):
-        content = [TextContent(type="text", text=reply.text), MetadataContent(metadata=reply.metadata)]
+        content = [TextContent(type="text", text=reply.text)] + [
+            MetadataContent(metadata=card) for card in reply.cards
+        ]
     else:
         content = [TextContent(type="text", text=reply)]
     await ctx.send(sender, ChatMessage(content=content))

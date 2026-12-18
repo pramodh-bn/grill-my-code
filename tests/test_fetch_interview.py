@@ -78,11 +78,13 @@ class FetchInterviewTests(unittest.TestCase):
         store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
         self.assertIsInstance(reply, CardReply)
-        self.assertEqual(reply.text, 'Tap a button or reply with numbered answers.')
-        self.assertEqual(reply.metadata['card_kind'], 'custom')
-        self.assertEqual(reply.metadata['card_protocol_version'], '1')
-        self.assertEqual(reply.metadata['requires_card_interaction'], 'true')
-        payload = json.loads(reply.metadata['card_payload'])
+        self.assertEqual(reply.text, 'Tap a button, fill the form, or reply with numbered answers.')
+        self.assertEqual(len(reply.cards), 2)
+        card = reply.cards[0]
+        self.assertEqual(card['card_kind'], 'custom')
+        self.assertEqual(card['card_protocol_version'], '1')
+        self.assertEqual(card['requires_card_interaction'], 'true')
+        payload = json.loads(card['card_payload'])
         root = payload['root']
         self.assertEqual(root['type'], 'section')
         self.assertIn('5 questions on example/repo', root['title'])
@@ -93,6 +95,27 @@ class FetchInterviewTests(unittest.TestCase):
                    for group in root['children'] if group['type'] == 'group'
                    for button in group['children']]
         self.assertEqual(actions, ['links', 'sandbox', 'proof'])
+
+        form = reply.cards[1]
+        self.assertEqual(form['card_kind'], 'form')
+        form_payload = json.loads(form['card_payload'])
+        self.assertEqual([field['name'] for field in form_payload['fields']], ['q1', 'q2', 'q3', 'q4', 'q5'])
+        self.assertEqual(form_payload['submit_cta']['selection'], {'action': 'grade'})
+
+    def test_grading_with_cards_returns_result_card(self):
+        store = InterviewStore(run_fn=lambda url: (RESULT, SOURCES),
+                               fetch_fn=lambda owner, repo, pinned_commit=None: (pinned_commit, SOURCES, False),
+                               cards=True)
+        store.handle('sender-a', URL)
+        reply = store.handle('sender-a', '1) 30 2) 3 3) 2 4) 10 5) 25')
+        self.assertIsInstance(reply, CardReply)
+        self.assertEqual(reply.text, 'Graded. Details below.')
+        payload = json.loads(reply.cards[0]['card_payload'])
+        root = payload['root']
+        self.assertEqual(root['title'], 'Score: 5/5 (100%) on example/repo')
+        values = [child.get('value', '') for child in root['children']]
+        self.assertIn('1. ✓ Question 1?', values)
+        self.assertIn('Expected 30 · config.py:1', values)
 
     def test_numbered_answers_are_graded_after_pinned_recheck(self):
         self.store.handle('sender-a', URL)

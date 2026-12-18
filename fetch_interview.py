@@ -55,7 +55,17 @@ def shorten(url: str) -> str:
 @dataclass
 class CardReply:
     text: str
-    metadata: dict
+    cards: list[dict]
+
+
+def _card_metadata(kind: str, payload: dict, card_id: str) -> dict:
+    return {
+        "card_protocol_version": "1",
+        "requires_card_interaction": "true",
+        "card_kind": kind,
+        "card_payload": json.dumps(payload),
+        "card_id": card_id,
+    }
 
 
 def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
@@ -78,13 +88,46 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
         "value": "Reply with numbered answers like \"1) 30 seconds 2) ...\"",
     })
     payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
-    return {
-        "card_protocol_version": "1",
-        "requires_card_interaction": "true",
-        "card_kind": "custom",
-        "card_payload": json.dumps(payload),
-        "card_id": card_id,
+    return _card_metadata("custom", payload, card_id)
+
+
+def answers_form(items: list[dict], card_id: str) -> dict:
+    """Build a FormCard with one text input per question and a Grade submit button."""
+    fields = [
+        {"name": f"q{index}", "kind": "text", "label": f"{index}. {item['question']}",
+         "required": False, "placeholder": "Type your answer"}
+        for index, item in enumerate(items, start=1)
+    ]
+    payload = {
+        "title": "Answer the 5 questions",
+        "fields": fields,
+        "submit_cta": {"label": "Grade answers", "selection": {"action": "grade"}, "primary": True},
     }
+    return _card_metadata("form", payload, card_id)
+
+
+def result_card(scope: str, rows: list[dict], card_id: str) -> dict:
+    """Build a CustomCard showing the score and one ✓/✗ row per question."""
+    children: list[dict] = []
+    for index, row in enumerate(rows, start=1):
+        mark = "✓" if row["surfaced"] else "✗"
+        children.append({"type": "text", "value": f"{index}. {mark} {row['question']}", "style": "body"})
+        children.append({
+            "type": "text", "style": "muted",
+            "value": f"Expected {row['value']} · {row['path']}:{row['line']}",
+        })
+    children.append({"type": "divider"})
+    children.append({
+        "type": "text", "style": "muted",
+        "value": "Send another public repo URL to start a new interview.",
+    })
+    surfaced = sum(1 for row in rows if row["surfaced"])
+    payload = {"root": {
+        "type": "section",
+        "title": f"Score: {surfaced}/{len(rows)} ({surfaced / len(rows):.0%}) on {scope}",
+        "children": children,
+    }}
+    return _card_metadata("custom", payload, card_id)
 MENTION = re.compile(r"(?i)(?:^|\s)@\w+\b")
 LEADING_HANDLE = re.compile(r"(?i)^\s*grillmycode\b[\s,:-]*")
 ANSWER_MARK = re.compile(r"(?:^|\s)([1-9])\s*[\).:\-]\s+")
@@ -199,9 +242,12 @@ class InterviewStore:
             lines.append(f"{index}. {item['question']}\n   {item['path']}:{item['line']}")
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         if self._cards:
-            metadata = questions_card(scope, result["questions"], str(uuid4()))
-            text = "Tap a button or reply with numbered answers."
-            return CardReply(text=text, metadata=metadata)
+            cards = [
+                questions_card(scope, result["questions"], str(uuid4())),
+                answers_form(result["questions"], str(uuid4())),
+            ]
+            text = "Tap a button, fill the form, or reply with numbered answers."
+            return CardReply(text=text, cards=cards)
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 
     def _links(self, session: Session) -> str:
@@ -245,6 +291,14 @@ class InterviewStore:
         if pinned_commit != session.commit:
             raise GateError("Pinned commit changed; cannot score.")
         graded = score_answers(session.questions, answers, latest_sources)
+        if self._cards:
+            rows = [
+                {"question": question.text, "value": question.fact.value, "path": question.fact.path,
+                 "line": question.fact.line, "surfaced": detail["surfaced"]}
+                for question, detail in zip(session.questions, graded["details"])
+            ]
+            scope = f"{session.owner}/{session.repo}" + (f"/{session.prefix}" if session.prefix else "")
+            return CardReply(text="Graded. Details below.", cards=[result_card(scope, rows, str(uuid4()))])
         lines = [f"Score: {graded['surfaced']}/{graded['asked']} ({graded['score']:.0%}) · {session.owner}/{session.repo}"]
         for index, (question, detail) in enumerate(zip(session.questions, graded["details"]), start=1):
             if detail["surfaced"]:
