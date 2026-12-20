@@ -27,6 +27,8 @@ COACH_START_COMMANDS = {"coach", "coach demo", "demo", "practice", "practice ses
 COACH_TTL_SECONDS = 3600
 COACH_MAX_SESSIONS = 500
 PROTOTYPE_DIR = Path(__file__).resolve().parent
+# server.py and everything it imports from this project.
+PROTOTYPE_FILES = ("server.py", "grill.py", "limits.py", "luxor_sandbox.py")
 DEMO_NOTE = (
     "Demo coach (dogfooding): this branch comes from Grill Me on My Code's own prototype server.py, not your repository. "
     "To interview your own code, send a public GitHub repository URL instead."
@@ -319,7 +321,7 @@ class CoachStore:
 
     def _prototype_files(self) -> dict[str, str]:
         files: dict[str, str] = {}
-        for name in ("server.py", "grill.py"):
+        for name in PROTOTYPE_FILES:
             path = PROTOTYPE_DIR / name
             if path.is_file():
                 files[name] = path.read_text(encoding="utf-8")
