@@ -173,14 +173,45 @@ def sandbox_card(result: dict, lines: dict) -> dict:
 
 def coach_reply(session, plain: str, *, first: bool = False, result: dict | None = None,
                 sandbox_only: bool = False) -> CardReply:
-    cards = [sandbox_card(result, session.lines)] if result is not None else []
+    cards = []
     if not sandbox_only:
         cards.append(turn_card(session, first=first, fallback="phrasing unavailable" in plain))
-    # Keep a short readable companion text; the client renders the full card.
-    caption = "Boundary-check results below. Your coach session continues." if sandbox_only else (
-        "Demo: practise on this app's code." if first else "Continue your code walkthrough below."
-    )
+    if result is not None:
+        cards.append(sandbox_card(result, session.lines))
+    # The caption says what changed so a repeated question never looks like a loop.
+    caption = _caption(session, first=first, result=result, sandbox_only=sandbox_only)
     return CardReply(text=caption, cards=cards)
+
+
+def _caption(session, *, first: bool = False, result: dict | None = None,
+             sandbox_only: bool = False) -> str:
+    if sandbox_only:
+        return "Boundary-check results below. Your coach session continues."
+    if first:
+        base = "Demo: practise on this app's code."
+    else:
+        stage = session.stage
+        if stage == "predict_expiry":
+            base = "Predict the boundary below."
+        elif stage == "retry_unclear":
+            base = "I need a clear yes or no. Try again below."
+        elif stage == "retry_equality":
+            base = "Not quite. Look at the comparison and try again below."
+        elif stage == "fresh_case":
+            settled = session.initial_status in {
+                "initially correct", "corrected with hint", "clarified after an unclear answer",
+            }
+            base = "Correct. Now try a fresh case below." if settled else "Let's move on to a fresh case below."
+        elif stage == "check_question":
+            verdict = {"correct": "Correct", "incorrect": "Not quite", "unclear": "Unclear"}[session.fresh_status]
+            base = f"{verdict}. Explain the path below."
+        elif stage == "design":
+            base = "One last design reflection below."
+        else:
+            base = "Debrief below."
+    if result is not None:
+        base += " A boundary check ran; its results are below the question."
+    return base
 
 
 def branch_reply(session, *, first: bool = False) -> CardReply:
@@ -221,5 +252,20 @@ def branch_reply(session, *, first: bool = False) -> CardReply:
             text("Explanations and reflections remain ungraded.", "muted"),
             text("Send coach or a public repository URL to start another walkthrough."),
         ))
-    return CardReply(text="Continue your code walkthrough below.",
+    if first:
+        caption = "Demo: practise on this app's code."
+    elif stage == "predict":
+        caption = "Predict session eviction below."
+    elif stage == "retry":
+        caption = "Not quite. Revisit the boundary below."
+    elif stage == "transfer":
+        settled = session.initial_status in {
+            "initially correct", "corrected with hint", "clarified after an unclear answer",
+        }
+        caption = "Correct. Now try a fresh case below." if settled else "Let's move on to a fresh case below."
+    elif stage == "reflect":
+        caption = "Fresh-case prediction recorded. One reflection below."
+    else:
+        caption = "Debrief below."
+    return CardReply(text=caption,
                      cards=[metadata(section(title, *children))])
