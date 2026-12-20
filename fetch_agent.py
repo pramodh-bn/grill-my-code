@@ -18,6 +18,7 @@ from uagents_core.contrib.protocols.chat.cards import extract_card_response
 
 from agent_router import AgentRouter
 from fetch_interview import CardReply
+from fetch_users_ping import track_shipmas_user
 
 AGENT_SLA_SECONDS = 18
 JOB_TIMEOUT_SECONDS = 18
@@ -67,6 +68,7 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
     if not text.strip():
         reply = "Send one public GitHub repository URL to get five source-verified interview questions."
     else:
+        track_shipmas_user(sender)  # Sends only a keyed hash; a no-op until configured.
         try:
             # GitHub's stdlib calls block; run them off the message event loop.
             reply = await asyncio.wait_for(asyncio.to_thread(router.handle, sender, text), JOB_TIMEOUT_SECONDS)
