@@ -1,10 +1,41 @@
 ﻿# Grill Me on My Code
 
+![tag:innovationlab](https://img.shields.io/badge/innovationlab-3D8BD3)
+![tag:hackathon](https://img.shields.io/badge/hackathon-5F43F1)
+
+## Submission links
+
+- Live ASI:One agent: https://asi1.ai/ai/grillmycode (`@grillmycode`)
+- Web app: https://ui-production-116b5bb2.up.railway.app
+- Agentverse address: `agent1q2trel9sp570t26zhmc99u467qksvwg5ruhkx8fndgms66as3erxg48tusp`
+- Try this prompt: `shipmas https://github.com/pramodh-bn/conversation-sparring`
+- Nebius Token Factory model: `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast`
+- Luxor Sandbox: [`luxor_sandbox.py`](luxor_sandbox.py), or send `sandbox` in chat after the questions arrive
+
 Started December 14, 2026 for the Fireworks Ultra-fast Buildathon and Merry Shipmas. This is a new project; no code was copied from an earlier repository.
 
 Gate 1 began as a command-line assessment generator. It fetches capped code files from a public GitHub repository, finds literal defaults and settings, asks a Fireworks model to choose and word five questions, then verifies every selected value against its cited source line. It prints stage timings and whether the full run finished in under 20 seconds. See [DECISIONS.md](DECISIONS.md) for the failure and scoring rules.
 
 The measured Gate 1 result is five verified questions in 0.994 seconds from the network-enabled runner; see [TIMING_REPORT.md](TIMING_REPORT.md) for each stage and limitations.
+
+## Live demo
+
+- Web app (hosted on Railway, no login): https://ui-production-116b5bb2.up.railway.app
+- Chat agent: https://asi1.ai/ai/grillmycode (`@grillmycode` in ASI:One, also hosted on Railway)
+
+### Switching providers
+
+Both providers run the same verification and scoring. Only the model that selects and words the questions changes.
+
+| Where | Nebius (Shipmas) | Fireworks (Nexus) |
+|---|---|---|
+| Web app | Choose **Shipmas · Nebius** before starting | Choose **Nexus · Fireworks** before starting |
+| ASI:One chat | Send `shipmas` or `nebius` | Send `nexus` or `fireworks` |
+| CLI | `--provider nebius` or `--provider shipmas` | `--provider fireworks` or `--provider nexus` |
+
+The hosted chat agent starts on Nebius. A prefix on a chat request also switches, for example `nexus backend https://github.com/owner/repo`.
+
+The hosted web app limits usage: 10 interviews and 5 sandbox runs per visitor per hour, and 100 interviews and 25 sandbox runs per day for the whole site.
 
 ## Run on Windows PowerShell
 
@@ -44,7 +75,7 @@ Sending `coach` (or `demo`) starts the branch-prediction coach in `coach.py`, ma
 
 ## Live URL plan for Merry Shipmas
 
-There is currently no live link. The Fetch.ai deliverable is a reachable Agentverse agent with a direct ASI:One chat link and agent address. Agentverse hosting may run a small agent continuously; a mailbox agent instead needs a continuously running process. The browser app needs its own public, login-free URL. For a hackathon demo, a Luxor VM may stay running for the web frontend/API and expose a preview URL, but its lifetime must be extended or made sticky and it consumes credits while running. Check the returned URL from an unauthenticated browser before submission. Do not execute arbitrary public repositories inside a shared VM hosting the app: use a separate disposable sandbox for execution (or a single pinned, allowlisted demo repository during a controlled demo). The first verified question does not wait for sandbox execution. No agent has been registered, sandbox started, or site published.
+The web app and the mailbox agent run on Railway (see [Live demo](#live-demo)). The `Dockerfile` builds the Python API and agent services; set `APP_ENTRY=fetch_agent.py` for the agent. The UI service builds from `ui/` with `GRILL_API_URL` pointing at the API. Run only one copy of the agent at a time. Repository code is executed only in a disposable Luxor sandbox, never in the hosting service.
 
 ## Nebius Token Factory path (Shipmas)
 
@@ -111,7 +142,7 @@ npm run dev -- --hostname 127.0.0.1 --port 3000
 
 Open `http://127.0.0.1:3000`, paste a public `https://github.com/owner/repo` URL, and select a lens plus a demo provider: **Shipmas · Nebius** or **Nexus · Fireworks**. The Next server proxies `/api` to Python at `http://127.0.0.1:8000` by default; set `GRILL_API_URL` on the Next process to point it at another trusted backend. Keep provider keys only in the Python process. On Windows, the exported pnpm command might not be available; npm install works with the provided package manifest and does not create a lockfile when run as shown. Run `npx tsc --noEmit` and `npm run build` in `ui` for frontend checks.
 
-The local API uses in-memory sessions and a loopback bind, so this is a **local integration**, not a production deployment recipe. A public deployment needs a persistent or stateless session strategy, separate backend hosting, abuse controls, and explicit approval before publishing or pushing a remote. There is no live public URL yet.
+The local API uses in-memory sessions and a loopback bind, so this is a **local integration**, not a production deployment recipe. A public deployment needs a persistent or stateless session strategy, separate backend hosting, abuse controls, and explicit approval before publishing or pushing a remote. The hosted deployment is described under [Live demo](#live-demo).
 
 ## Fireworks Nexus (Ultra-fast Buildathon)
 

@@ -26,12 +26,36 @@ Many tools answer questions about a codebase. This one asks whether *you* can an
 
 ## Demo flow
 
-1. Open the public app with no login.
+1. Open https://ui-production-116b5bb2.up.railway.app (no login) and choose **Shipmas · Nebius**.
 2. Paste a public GitHub repository URL.
 3. Review five cited questions, answer them, and submit.
 4. See the score, the facts you surfaced or missed, and the supporting file and line for each.
 
 ## Honest current status
 
-This is a submission draft, not a claim that the public app or scoring flow is live. The first build milestone passed: five line-verified questions from the test repository in 0.994 seconds, with per-stage timings in `TIMING_REPORT.md`. A local web UI and scoring API now exist; the public live link, adaptive follow-up, behavior-level verification, and Fetch.ai agent are not built or verified. See `SHIPMAS_TEST_PLAN.md` for observed and pending tests.
+The web app is live at https://ui-production-116b5bb2.up.railway.app and the chat agent at https://asi1.ai/ai/grillmycode. Choose **Shipmas · Nebius** in the web app, or send `shipmas` in chat (the hosted agent starts there). On December 19 the hosted web app returned five verified questions with Nebius and ran the test repository's 163 tests in a Luxor sandbox. The browser click-through of the hosted page has not been checked. See `README.md` for provider switching and usage limits.
 
+## Submission proof
+
+Repository: https://github.com/pramodh-bn/grill-my-code
+Web app: https://ui-production-116b5bb2.up.railway.app
+
+### Fetch.ai
+
+- Direct ASI:One link: https://asi1.ai/ai/grillmycode
+- Agentverse address: `agent1q2trel9sp570t26zhmc99u467qksvwg5ruhkx8fndgms66as3erxg48tusp`
+- Request to try: `shipmas https://github.com/pramodh-bn/conversation-sparring`
+
+### Nebius
+
+- Code: [`grill.py`](grill.py), function `ask_nebius`
+- Model ID: `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast`
+- Live result from the hosted app (December 20, 2026, 02:46 UTC): model time 4.35s, 5.14s in total, 2,838 completion tokens (2,734 of them reasoning)
+- The web app shows the model name and response time above the questions. In chat, send `proof`.
+
+### Luxor
+
+- Code: [`luxor_sandbox.py`](luxor_sandbox.py)
+- Task: run the test suite of the pinned repository in a fresh sandbox
+- Live result from the hosted app (December 19, 2026): `python3 -m pytest -q`, 163 passed, exit 0, 6.87s including dependency install, commit `f06aa89`
+- To try it: choose the sandbox run in the web app, or send `sandbox` in chat after the questions arrive.

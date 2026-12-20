@@ -11,8 +11,15 @@ Grill Me on My Code is a fast onramp to any public repo: five cited questions, g
 ## Links
 
 - Public repository: https://github.com/pramodh-bn/grill-my-code
-- Live demo: https://asi1.ai/ai/grillmycode (`@grillmycode` in ASI:One)
+- Web app: https://ui-production-116b5bb2.up.railway.app
+- Chat demo: https://asi1.ai/ai/grillmycode (`@grillmycode` in ASI:One)
 - Agentverse profile: https://agentverse.ai/agents/details/agent1q2trel9sp570t26zhmc99u467qksvwg5ruhkx8fndgms66as3erxg48tusp/profile
+
+## Switching to Nexus
+
+- Web app: choose **Nexus · Fireworks** before starting.
+- ASI:One chat: send `nexus` (the hosted agent starts on Nebius; send `shipmas` to go back).
+- CLI: add `--provider nexus`.
 
 ## How Nexus was used
 
