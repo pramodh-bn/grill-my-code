@@ -14,7 +14,8 @@ from pathlib import Path
 
 from answer_key import BranchSet, server_branches
 from behavior_demo import read_choice
-from fetch_interview import strip_mentions
+from fetch_interview import CardReply, strip_mentions
+from coach_presentation import branch_reply
 
 CARD_TTL_SECONDS = 3600
 CARD_MAX_SESSIONS = 500
@@ -42,10 +43,11 @@ class CardCoachStore:
     """In-memory per-sender coach driven by a verified BranchSet."""
 
     def __init__(self, *, ttl_seconds: float = CARD_TTL_SECONDS, max_sessions: int = CARD_MAX_SESSIONS,
-                 source_reader=None):
+                 source_reader=None, cards: bool = False):
         self._ttl = ttl_seconds
         self._max = max_sessions
         self._read_source = source_reader or (lambda: (PROTOTYPE_DIR / "server.py").read_text(encoding="utf-8"))
+        self._cards = cards
         self._sessions: dict[str, CardSession] = {}
         self._lock = threading.RLock()
 
@@ -66,18 +68,21 @@ class CardCoachStore:
             oldest = min(self._sessions, key=lambda k: self._sessions[k].updated)
             del self._sessions[oldest]
 
-    def start(self, sender: str, branch_key: str = "evict") -> str:
+    def start(self, sender: str, branch_key: str = "evict") -> str | CardReply:
         with self._lock:
             self._prune()
             branch = server_branches(self._read_source()).get(branch_key)
             if branch is None:
                 raise KeyError(branch_key)
-            self._sessions[sender] = CardSession(branch=branch)
+            session = CardSession(branch=branch)
+            self._sessions[sender] = session
             card = branch.predict
+            if self._cards:
+                return branch_reply(session, first=True)
             return (f"{DEMO_NOTE}\n\n{branch.title}.\n\nQuestion: {card.prompt}\n\nEvidence: {card.evidence}\n\n"
                     "Reply yes or no, then explain.")
 
-    def handle(self, sender: str, message: str) -> str:
+    def handle(self, sender: str, message: str) -> str | CardReply:
         with self._lock:
             self._prune()
             session = self._sessions.get(sender)
@@ -87,7 +92,8 @@ class CardCoachStore:
             session.updated = time.monotonic()
             if not clean:
                 return "Send a short answer to continue."
-            return self._advance(sender, session, clean)
+            plain = self._advance(sender, session, clean)
+            return branch_reply(session) if self._cards else plain
 
     def _transfer_prompt(self, branch: BranchSet) -> str:
         card = branch.transfer
@@ -141,6 +147,7 @@ class CardCoachStore:
         if session.reflection_index < len(branch.reflections):
             return f"Reflection: {branch.reflections[session.reflection_index]}"
         reply = self._debrief(session)
+        session.stage = "complete"
         del self._sessions[sender]
         return reply
 

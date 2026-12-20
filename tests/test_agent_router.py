@@ -44,7 +44,7 @@ class AgentRouterTests(unittest.TestCase):
             source_reader=lambda: COACH_SOURCE,
             sandbox_fn=lambda files: {'ran': False, 'reason': 'LUXOR_API_KEY is not configured on this server.'},
         )
-        self.router = AgentRouter(interviews=interviews, coach=coach)
+        self.router = AgentRouter(interviews=interviews, coach=coach, cards=False)
 
     def test_unknown_message_returns_help_text(self):
         reply = self.router.handle('sender-a', 'hello')

@@ -276,3 +276,45 @@ The hosting changes added an import to `server.py` that the coach's Luxor upload
 ### Still open
 
 Add the ingest key, time one ASI:One request, retest `sandbox` in chat, make and log the v5 change, record the demo video and submit (Shipmas: Sunday December 20, 23:59 PT).
+
+## December 19, 2026 - GitHub deployment and verification
+
+Pramodh asked to enable the Git workflow for Railway while verification was in progress. Connected the existing `ui`, `api`, and `agent` services to GitHub repository `pramodh-bn/grill-my-code`, branch `main`, using Railway's source-connect command. Before connecting, set the UI root to `/ui` with Railpack and `/ui/**` watch paths. API and agent use `/` with `Dockerfile`, watching root Python files, Dockerfile, pyproject.toml, and uv.lock. Existing variables were preserved. All three connections triggered deployments that reached SUCCESS with one running replica each. GraphQL read-back confirmed the roots, sources, and watch paths.
+
+Verification performed:
+
+- All 130 local unit tests passed.
+- Public homepage returned HTTP 200.
+- A fresh headless browser loaded the hosted page and rendered its form with no observed JavaScript exceptions. Submitting an empty form displayed "Paste a repository URL to begin." and focused the repository field. Screenshot visually inspected.
+- Through the public UI proxy, an invalid interview request returned HTTP 400; grading and sandbox requests for a nonexistent session returned HTTP 410. These requests did not invoke inference or create VMs.
+- New agent deployment logs showed mailbox startup, successful protocol publication, active registration, and successful Almanac API registration. This is startup evidence, not a completed ASI:One message exchange.
+
+Still not verified in this pass: live paid question generation and grading, sandbox execution, ASI:One end-to-end timing, telemetry ingestion, and identification of separate visitors through the proxy. No inference calls or sandbox runs were initiated. No Git commit or push was made; README and this journal document the remote configuration change locally. The handover's upload-only deployment description is now historical.
+
+### Authorized live verification and ingest-key check
+
+Pramodh approved one live Nebius interview and one Luxor check. The hosted browser request for `pramodh-bn/grill-my-code` failed with non-JSON HTTP 500 after 31.937 seconds. UI logs showed ECONNRESET while proxying to the API; the API subsequently logged HTTP 200. No usable session or questions reached the browser, so grading and the browser sandbox button remain unverified. No second paid interview was submitted.
+
+The approved Luxor check was then run from the local verifier using `.venv-agent`, against public commit `81dd8a67c1f5df2163a1696ce60ba05d7a2defc6`: 130 tests passed, exit 0, helper duration 2.00 seconds, caller wall time 2.39 seconds. This is real VM evidence, not proof that the hosted button works.
+
+Pramodh asked about `MS_INGEST_KEY`. Checked Railway variable presence without displaying values: the agent has the project ID and users endpoint, but the ingest key is missing/blank. Explained that it belongs in the Railway agent variables and comes from Merry Shipmas's Connect your app page. Counting is skipped until configured.
+
+Full results and limitations are in `VERIFICATION_REPORT.md`. The next diagnosis should separate GitHub fetch delay, inference delay, and proxy behavior; the UI's provider-overload explanation is not justified by the connection-reset evidence alone.
+
+### Ingest key configured and agent redeployed
+
+Pramodh obtained the Shipmas-generated snippet and saved `MS_INGEST_KEY` in the ignored local `.env`. Confirmed the existing telemetry helper already implements the supplied HMAC-SHA256 payload and is called for nonempty agent messages. Transferred the key to Railway's agent service via CLI stdin, with command output captured and no key printed. Read-back confirmed it matched the local key and the project ID remained `all-vibes`.
+
+After Pramodh explicitly approved redeployment, redeployed only the existing agent image. Deployment `d0905074-f1f0-43ba-8d10-54cb2ceb4dbd` reached SUCCESS; logs confirmed the same agent address, mailbox startup, protocol publication, and active registration. API and UI deployments were left running. Telemetry receipt is not yet verified: send a genuine ASI:One message and check Shipmas. Do not fabricate sender IDs or outside-user counts.
+
+## December 20, 2026 - clearer coach cards and one-click examples
+
+Pramodh showed an ASI:One screenshot where coach questions and Luxor results were dense paragraphs. He requested more appealing replies and example prompts that users can click or copy without learning commands.
+
+Added `coach_presentation.py`, using the same CustomCard metadata envelope already used by the repository interview. Welcome cards offer an example repository interview and the two behavior demos; a copyable own-repository prompt is included. `help`, `start`, `examples`, and `menu` reopen the welcome card. Starter commands take precedence over active session answers, so buttons can switch or restart a demo reliably.
+
+The session-expiry coach now separates scenario, prediction, verified source, and the next action. The eviction coach uses the same hierarchy. Sandbox cards separate status, duration/exit code, each actually reported boundary-case outcome, and source evidence. A zero process exit is labeled "Run completed", not proof that every behavior is correct. Failed, unavailable, and timed-out runs do not show a success badge. Text-mode stores remain available for existing callers. Free-form explanations and design reflections remain ungraded.
+
+The local preview is `COACH_CARD_PREVIEW.html`. It illustrates actual validated payloads using synthetic execution data and explicitly says it is not a live ASI:One screenshot. The installed card SDK accepted nine representative payloads; the preview was visually inspected. No paid inference or Luxor execution was used for this change.
+
+All 139 tests pass with `.env` loaded. Pramodh approved committing and pushing the card changes to main, which triggers the GitHub-connected Railway API and agent deployments. Actual ASI:One appearance and button delivery must be confirmed after deployment.

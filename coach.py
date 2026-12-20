@@ -20,7 +20,8 @@ from time import monotonic
 
 import luxor_sandbox
 from behavior_demo import read_choice
-from fetch_interview import SANDBOX_COMMANDS, strip_mentions
+from fetch_interview import CardReply, SANDBOX_COMMANDS, strip_mentions
+from coach_presentation import coach_reply
 from grill import NEBIUS_API, NEBIUS_RESPONSES_API, GateError, get_json
 
 COACH_START_COMMANDS = {"coach", "coach demo", "demo", "practice", "practice session", "session"}
@@ -127,18 +128,20 @@ class CoachSession:
     fresh_status: str = "not asked"
     unclear_attempts: int = 0
     updated: float = field(default_factory=time.monotonic)
+    sandbox_result: dict | None = None
 
 
 class CoachStore:
     """In-memory per-sender coach state for the mailbox agent."""
 
     def __init__(self, *, ttl_seconds: float = COACH_TTL_SECONDS, max_sessions: int = COACH_MAX_SESSIONS,
-                 phrase_fn=ask_nebius_coach, sandbox_fn=None, source_reader=None):
+                 phrase_fn=ask_nebius_coach, sandbox_fn=None, source_reader=None, cards: bool = False):
         self._ttl = ttl_seconds
         self._max = max_sessions
         self._phrase_fn = phrase_fn
         self._sandbox = sandbox_fn or luxor_sandbox.run_session_boundary_check
         self._read_source = source_reader or (lambda: (PROTOTYPE_DIR / "server.py").read_text(encoding="utf-8"))
+        self._cards = cards
         self._sessions: dict[str, CoachSession] = {}
         self._lock = threading.RLock()
 
@@ -151,7 +154,7 @@ class CoachStore:
         with self._lock:
             self._sessions.pop(sender, None)
 
-    def start(self, sender: str) -> str:
+    def start(self, sender: str) -> str | CardReply:
         with self._lock:
             self._prune()
             lines = verified_session_lines(self._read_source())
@@ -159,10 +162,11 @@ class CoachStore:
             self._sessions[sender] = session
             reply, proof = self._phrase_move(session, "predict_expiry", last_message="")
             reply = with_reply_hint(reply)
-            return (f"{DEMO_NOTE}\n\n{reply}\n\n"
-                    "Send \"sandbox\" to verify the boundary cases in a real Luxor VM.")
+            plain = (f"{DEMO_NOTE}\n\n{reply}\n\n"
+                     "Send \"sandbox\" to verify the boundary cases in a real Luxor VM.")
+            return coach_reply(session, plain, first=True) if self._cards else plain
 
-    def handle(self, sender: str, message: str) -> str:
+    def handle(self, sender: str, message: str) -> str | CardReply:
         with self._lock:
             self._prune()
             session = self._sessions.get(sender)
@@ -170,11 +174,16 @@ class CoachStore:
                 return self.start(sender)
             clean = strip_mentions(message)
             session.updated = time.monotonic()
+            session.sandbox_result = None
             if clean.lower().strip(" .!") in SANDBOX_COMMANDS:
-                return self._run_sandbox(session)
+                plain = self._run_sandbox(session)
+                return (coach_reply(session, plain, result=session.sandbox_result, sandbox_only=True)
+                        if self._cards else plain)
             if not clean:
                 return "Send a short answer to continue."
-            return self._advance(sender, session, clean)
+            plain = self._advance(sender, session, clean)
+            return (coach_reply(session, plain, result=session.sandbox_result)
+                    if self._cards else plain)
 
     def _prune(self) -> None:
         now = time.monotonic()
@@ -264,7 +273,7 @@ class CoachStore:
             session.initial_status = "incorrect"
             session.stage = "retry_equality"
             reply = with_reply_hint(self._phrase_move(session, "retry_equality", message)[0])
-            return reply + self._auto_sandbox()
+            return reply + self._auto_sandbox(session)
         if session.stage == "retry_unclear":
             if choice is None:
                 session.unclear_attempts += 1
@@ -303,6 +312,7 @@ class CoachStore:
                 "(Reflection, not auto-graded.)"
             )
         reply = self._debrief(session)
+        session.stage = "complete"
         del self._sessions[sender]
         return reply
 
@@ -327,12 +337,13 @@ class CoachStore:
                 files[name] = path.read_text(encoding="utf-8")
         return files
 
-    def _auto_sandbox(self) -> str:
+    def _auto_sandbox(self, session: CoachSession) -> str:
         """After a wrong prediction, run the real boundary cases in Luxor automatically."""
         files = self._prototype_files()
         if "server.py" not in files:
             return ""
         result = self._sandbox(files)
+        session.sandbox_result = result
         if not result.get("ran"):
             return ""
         return "\n" + luxor_sandbox.format_result(result)
@@ -340,5 +351,7 @@ class CoachStore:
     def _run_sandbox(self, session: CoachSession) -> str:
         files = self._prototype_files()
         if "server.py" not in files:
+            session.sandbox_result = {"ran": False, "reason": "Prototype server.py not found."}
             return "Luxor sandbox: not run (prototype server.py not found)."
-        return luxor_sandbox.format_result(self._sandbox(files)) + "\nThe coach session continues."
+        session.sandbox_result = self._sandbox(files)
+        return luxor_sandbox.format_result(session.sandbox_result) + "\n\nThe coach session continues."

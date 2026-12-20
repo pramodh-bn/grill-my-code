@@ -77,6 +77,12 @@ Sending `coach` (or `demo`) starts the branch-prediction coach in `coach.py`, ma
 
 The web app and the mailbox agent run on Railway (see [Live demo](#live-demo)). The `Dockerfile` builds the Python API and agent services; set `APP_ENTRY=fetch_agent.py` for the agent. The UI service builds from `ui/` with `GRILL_API_URL` pointing at the API. Run only one copy of the agent at a time. Repository code is executed only in a disposable Luxor sandbox, never in the hosting service.
 
+All three Railway services are connected to `pramodh-bn/grill-my-code`, branch `main`, for GitHub automatic deployments. The UI uses root directory `/ui` and watches `/ui/**`. The API and agent use the repository root and `Dockerfile`, watching root Python files, `Dockerfile`, `pyproject.toml`, and `uv.lock`. Relevant pushes to `main` now trigger deployment; manual `railway up` uploads are no longer the normal release workflow. Existing Railway environment variables remain configured per service.
+
+### ASI:One starter and coach cards
+
+Send `hello`, `menu`, or `examples` to see buttons for the example repository and the two behavior demos. Each button sends a complete request; the welcome card also includes a copyable prompt for your own public repository. The coach separates predictions, verified source, reflections, and observed Luxor outcomes into native ASI:One cards. A completed command is not a correctness score, and explanations remain ungraded. [Local layout preview](COACH_CARD_PREVIEW.html) illustrates the payloads with synthetic execution data; ASI:One controls the final rendering.
+
 ## Nebius Token Factory path (Shipmas)
 
 The Python server can use Nebius Token Factory for the same five verified questions. Nebius only selects and words facts; the existing Python verifier and scorer still decide what is valid. Its API is called at `https://api.tokenfactory.nebius.com/v1/chat/completions` with a bearer key read from the server environment. Choose a model ID available in your account; the app does not guess one. Set these values in the same PowerShell window before starting the server or CLI:
