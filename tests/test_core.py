@@ -4,8 +4,9 @@ from io import BytesIO
 from urllib.error import HTTPError
 
 from grill import (Fact, GateError, Question, ask_fireworks, ask_nebius, fetch_sources, find_candidates,
-                   http_error_detail, interview_cli, is_code_file, normalize_provider, non_code_lines,
-                   parse_question_reply, parse_repo_scope, run, score_answers, select_files, verify_fact)
+                    code_snippet, http_error_detail, interview_cli, is_code_file, normalize_provider,
+                    non_code_lines, parse_question_reply, parse_repo_scope, run, score_answers,
+                    select_files, verify_fact)
 
 
 class FactVerifierTests(unittest.TestCase):
@@ -24,6 +25,16 @@ class FactVerifierTests(unittest.TestCase):
         sources = {"config.py": "timeout = 8\ncount = payload.get('retries', 3)\n"}
         facts = find_candidates(sources)
         self.assertEqual([(f.line, f.value) for f in facts], [(1, "8"), (2, "3")])
+
+    def test_code_snippet_clamps_bounds_and_truncates_long_lines(self):
+        source = "\n".join(f"line {i}" for i in range(1, 7)) + "\n"
+        self.assertEqual(code_snippet(source, 1), [(1, "line 1"), (2, "line 2"), (3, "line 3")])
+        self.assertEqual(code_snippet(source, 6), [(4, "line 4"), (5, "line 5"), (6, "line 6")])
+        self.assertEqual(code_snippet(source, 3, context=1), [(2, "line 2"), (3, "line 3"), (4, "line 4")])
+        self.assertEqual(code_snippet(source, 0), [])
+        self.assertEqual(code_snippet(source, 7), [])
+        long_line = "x" * 200
+        self.assertEqual(code_snippet(long_line, 1), [(1, "x" * 119 + "…")])
 
 
     def test_finds_min_and_max_named_settings(self):
@@ -244,15 +255,29 @@ class PipelineTests(unittest.TestCase):
         run_with_evidence.return_value = (result, {"config.py": source})
         fetch_sources.return_value = (commit, {"config.py": source}, False)
         printed = []
-        replies = iter(["12 seconds", "unsure", "unsure", "unsure", "unsure"])
+        replies = iter(["12 seconds", "30", "", "unsure", "12 or 13"])
         def answer(prompt):
             self.assertNotIn("expected", "\n".join(printed))
+            self.assertNotIn(" | ", "\n".join(printed))
             return next(replies)
         graded = interview_cli("https://github.com/a/b", input_fn=answer, output_fn=printed.append)
         self.assertEqual((graded["surfaced"], graded["asked"]), (1, 5))
         self.assertIn("Score: 1/5", "\n".join(printed))
         self.assertIn("Generation stages: fetch 0.050s, scan 0.010s, model 0.140s, verify 0.000s", "\n".join(printed))
         self.assertIn("Machine timing (excludes answering):", "\n".join(printed))
+        self.assertIn("✓ 1. correct · expected 12 · config.py:1", printed)
+        self.assertIn("    you answered: 12 seconds", printed)
+        self.assertIn("✗ 2. incorrect · expected 12 · config.py:2", printed)
+        self.assertIn("    you answered: 30", printed)
+        self.assertIn("✗ 3. no answer · expected 12 · config.py:3", printed)
+        self.assertIn("    you answered: (blank)", printed)
+        self.assertIn("✗ 4. unclear · expected 12 · config.py:4", printed)
+        self.assertIn("    you answered: unsure", printed)
+        self.assertIn("✗ 5. unclear · expected 12 · config.py:5", printed)
+        self.assertIn("    you answered: 12 or 13", printed)
+        self.assertIn("  > 1 | TIMEOUT = 12", printed)
+        self.assertIn("  > 5 | TIMEOUT = 12", printed)
+        self.assertIn("    4 | TIMEOUT = 12", printed)
         fetch_sources.assert_called_once_with("a", "b", pinned_commit=commit, lens="general")
 
     @patch("grill.fetch_sources")

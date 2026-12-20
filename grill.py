@@ -48,6 +48,8 @@ NEBIUS_TIMEOUT = 15
 NEBIUS_RETRY_PAUSES = (0.5, 1.5)
 NEBIUS_RETRY_WINDOW = 6
 HTTP_TIMEOUT = 7
+SNIPPET_CONTEXT = 2
+SNIPPET_MAX_CHARS = 120
 LENS_IDS = ("general", "backend", "frontend", "security", "system-design")
 LENS_LABELS = {
     "general": "general",
@@ -779,6 +781,22 @@ def score_answers(questions: list[Question], answers: dict[str, str], sources: d
             "asked": len(graded_questions), "details": details}
 
 
+def code_snippet(source: str, line_number: int, context: int = SNIPPET_CONTEXT) -> list[tuple[int, str]]:
+    """Return numbered source lines around a cited line for post-grading review."""
+    lines = source.splitlines()
+    if not 1 <= line_number <= len(lines):
+        return []
+    start = max(1, line_number - context)
+    end = min(len(lines), line_number + context)
+    snippet = []
+    for number in range(start, end + 1):
+        text = lines[number - 1]
+        if len(text) > SNIPPET_MAX_CHARS:
+            text = text[:SNIPPET_MAX_CHARS - 1].rstrip() + "…"
+        snippet.append((number, text))
+    return snippet
+
+
 def run_with_evidence(url: str, lens: str = "general", provider: str | None = None) -> tuple[dict, dict[str, str]]:
     validate_lens(lens)
     provider = normalize_provider(provider)
@@ -902,9 +920,29 @@ def interview_cli(url: str, lens: str = "general", provider: str | None = None,
     fact_questions = [question for question in questions if question.kind == "fact"]
     for number, (question, detail) in enumerate(zip(fact_questions, graded["details"]), start=1):
         mark = green("✓") if detail["surfaced"] else red("✗")
-        state = "surfaced" if detail["surfaced"] else "missing"
+        given = answers.get(question.fact.id, "").strip()
+        if detail["surfaced"]:
+            state = "correct"
+        elif not given:
+            state = "no answer"
+        elif UNCERTAIN_ANSWER.search(given):
+            state = "unclear"
+        else:
+            state = "incorrect"
         output_fn(f"{mark} {number}. {state} · expected {question.fact.value} · "
                   f"{question.fact.path}:{question.fact.line}")
+        shown = given if len(given) <= SNIPPET_MAX_CHARS else given[:SNIPPET_MAX_CHARS - 1].rstrip() + "…"
+        output_fn(f"    you answered: {shown or '(blank)'}")
+        snippet = code_snippet(latest_sources.get(question.fact.path, ""), question.fact.line)
+        if snippet:
+            width = len(str(snippet[-1][0]))
+            for source_number, text in snippet:
+                if source_number == question.fact.line:
+                    output_fn(bold(f"  > {source_number:>{width}} | {text}"))
+                else:
+                    output_fn(dim(f"    {source_number:>{width}} | {text}"))
+        if number < len(fact_questions):
+            output_fn("")
         if not detail["surfaced"]:
             missed.append(question)
     if missed:
