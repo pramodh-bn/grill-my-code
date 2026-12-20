@@ -326,3 +326,23 @@ Pushed the approved card changes as commit `56a6621`. Checked the staged diff ag
 Attempted to create the missing trigger for the repository's main branch. Railway rejected it with "Cannot create deployment trigger for pramodh-bn/grill-my-code because no one in the project has access to it". No trigger was created. This requires the owner's connected GitHub contributor account and Railway GitHub App repository authorization; do not claim automatic deployment is working yet.
 
 Deployed the approved commit explicitly from GitHub using Railway's `--commit` option. Agent deployment `a5f4e41d-1571-4c7a-b6cc-20344cb1c494` and API deployment `9c21350b-e8b6-41e2-943c-25a8a0525041` both reached SUCCESS. Agent startup logs confirmed the same address, mailbox startup, protocol publication, and active registration. The UI deployment was left unchanged. Live card rendering and button handling in ASI:One still need a user check; send `@grillmycode menu`.
+
+### Repository answer form repair prepared
+
+Pramodh's live screenshot showed a Grade click returning instructions instead of a score. Hosted logs confirmed that the example starter action reached the agent, followed by plain text `grade` with no answer fields. This establishes that the observed click carried no answers; it does not establish whether the user had filled the inputs.
+
+Replaced the custom card's loosely associated InputNodes and Grade button with the SDK's dedicated FormCardPayload, whose submit CTA and q1-q5 fields share a form. Added a pure field-normalization helper, including support for numbered text supplied beside a card selection and explicit blank answers. A bare `grade` now returns a fresh form while preserving the same interview; it never fabricates a score or starts a second model call.
+
+All 142 tests pass with `.env` loaded, and the installed SDK validates the form payload and example response. No paid calls were used. The repair is local and live ASI:One submission still needs confirmation after deployment.
+
+## December 20, 2026 - restart handover and CLI
+
+Pramodh asked for a restart-ready journal/handover and how to test the CLI. Replaced the stale `claude_handover.md` with a current handoff covering project links, latest deployed commit, uncommitted FormCard repair, test results, Railway auto-trigger limitation, telemetry status, Shipmas state, and exact CLI commands. The CLI command uses the public project repository and explicit Nebius provider; it makes one live inference request and then deterministically scores five answers. The unit test command makes no provider request.
+
+Current Git state at handoff: `main` is aligned with `origin/main` at `5b3f4f0`. Modified files are `fetch_agent.py`, `fetch_interview.py`, `tests/test_fetch_interview.py`, and `JOURNAL.md`; `claude_handover.md` is untracked. `VERIFICATION_REPORT.md` and `double-whammy.code-workspace` are also untracked and not part of the FormCard repair. No commit or deployment has been made for the latest FormCard changes. Local verification passed 142 tests, `py_compile` for both changed Python files, SDK form validation, and `git diff --check`.
+
+### CLI answer review, FormCard repair pushed, and agent redeployed
+
+The terminal interview now prints a short code excerpt around each cited line after grading, with the cited line marked `>` and the surrounding lines dimmed. Each graded row echoes the recorded answer and uses a clearer status (`correct`, `incorrect`, `no answer`, or `unclear`) instead of the ambiguous `missing`, so a blank or hedged answer is distinguishable from one that was not recorded. Snippets are only shown after grading. The full local suite passes: 143 tests. No model or Luxor calls were used for these presentation changes.
+
+Committed the FormCard answer repair as `f5623e8` and the CLI answer-review change as `a8bf726`, then pushed both to `origin/main`. Because Railway has no automatic push trigger, the `agent` service was redeployed explicitly from `a8bf726` (deployment `6f845dbf-397a-4fd3-a745-346c8fefc0a2`, SUCCESS). Startup logs confirmed the same agent address, mailbox startup, AgentChatProtocol manifest publication, and active Almanac registration. Live ASI:One FormCard submission and button behavior still need a real user check; the API service remains on `56a6621` and the UI on `81dd8a6`.
