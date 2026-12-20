@@ -318,3 +318,11 @@ The session-expiry coach now separates scenario, prediction, verified source, an
 The local preview is `COACH_CARD_PREVIEW.html`. It illustrates actual validated payloads using synthetic execution data and explicitly says it is not a live ASI:One screenshot. The installed card SDK accepted nine representative payloads; the preview was visually inspected. No paid inference or Luxor execution was used for this change.
 
 All 139 tests pass with `.env` loaded. Pramodh approved committing and pushing the card changes to main, which triggers the GitHub-connected Railway API and agent deployments. Actual ASI:One appearance and button delivery must be confirmed after deployment.
+
+### Card release deployed; automatic deployment limitation corrected
+
+Pushed the approved card changes as commit `56a6621`. Checked the staged diff against configured secret values before committing; none were present. The push did not trigger a deployment. GraphQL inspection showed empty `repoTriggers` for all three services: the earlier source-connect setup did not establish automatic push triggers.
+
+Attempted to create the missing trigger for the repository's main branch. Railway rejected it with "Cannot create deployment trigger for pramodh-bn/grill-my-code because no one in the project has access to it". No trigger was created. This requires the owner's connected GitHub contributor account and Railway GitHub App repository authorization; do not claim automatic deployment is working yet.
+
+Deployed the approved commit explicitly from GitHub using Railway's `--commit` option. Agent deployment `a5f4e41d-1571-4c7a-b6cc-20344cb1c494` and API deployment `9c21350b-e8b6-41e2-943c-25a8a0525041` both reached SUCCESS. Agent startup logs confirmed the same address, mailbox startup, protocol publication, and active registration. The UI deployment was left unchanged. Live card rendering and button handling in ASI:One still need a user check; send `@grillmycode menu`.
