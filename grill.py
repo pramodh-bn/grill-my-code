@@ -223,6 +223,9 @@ def get_json(url: str, *, payload: dict | None = None, key: str | None = None, t
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
+    elif url.startswith(GITHUB_API + "/") and os.environ.get("GITHUB_TOKEN"):
+        # A token raises GitHub's low anonymous limit, which shared cloud addresses exhaust.
+        headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     try:
         with urlopen(Request(url, data=data, headers=headers), timeout=timeout) as response:
             return json.load(response)

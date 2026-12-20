@@ -8,12 +8,14 @@ import json
 import os
 import re
 import secrets
+import socket
 from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
 from grill import (Fact, GateError, LENS_IDS, Question, fetch_sources, normalize_provider,
                   parse_repo_scope, run_with_evidence, score_answers)
+import limits
 import luxor_sandbox
 
 SESSION_TTL = 60 * 60
@@ -21,6 +23,7 @@ MAX_SESSIONS = 100
 MAX_BODY = 32_768
 _sessions: dict[str, "Session"] = {}
 _lock = Lock()
+_limiter = limits.Limiter()
 
 
 @dataclass(frozen=True)
@@ -193,6 +196,11 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(size))
                 if not isinstance(body, dict):
                     raise ValueError("Send a JSON object.")
+            action = "sandbox" if sandbox else None if grade else "interview"
+            if action and not _limiter.allow(limits.buckets(action, self.client_id())):
+                self.send_json(429, {"code": "rate_limited",
+                                     "message": "Usage limit reached for this demo. Try again later."})
+                return
             result = (grade_interview(grade.group(1), body) if grade
                       else run_sandbox(sandbox.group(1)) if sandbox else start_interview(body))
             self.send_json(200, result)
@@ -206,6 +214,12 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, KeyError, IndexError, TypeError):
             self.send_json(502, {"code": "provider_failure", "message": "Could not prepare the interview. Try again."})
 
+    def client_id(self) -> str:
+        # Behind the UI proxy the socket address is the proxy, so prefer forwarded headers.
+        # They can be spoofed; the daily site-wide cap is the backstop.
+        forwarded = self.headers.get("X-Real-IP") or self.headers.get("X-Forwarded-For", "").split(",")[0]
+        return forwarded.strip()[:64] or self.client_address[0]
+
     def send_json(self, status: int, body: dict) -> None:
         raw = json.dumps(body).encode("utf-8")
         self.send_response(status)
@@ -217,7 +231,16 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
+class DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self) -> None:
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
 if __name__ == "__main__":
+    host = os.environ.get("GRILL_API_HOST", "127.0.0.1")
     port = int(os.environ.get("GRILL_API_PORT", "8000"))
-    print(f"Local interview API on http://127.0.0.1:{port}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    print(f"Interview API on {host} port {port}", flush=True)
+    (DualStackServer if ":" in host else ThreadingHTTPServer)((host, port), Handler).serve_forever()

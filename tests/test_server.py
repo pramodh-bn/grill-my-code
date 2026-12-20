@@ -22,6 +22,7 @@ class ServerTests(unittest.TestCase):
     def setUp(self):
         with server._lock:
             server._sessions.clear()
+        server._limiter.clear()
 
     def test_start_hides_values_and_grade_rechecks_pinned_source(self):
         # Use five distinct IDs, since the actual generator guarantees uniqueness.
