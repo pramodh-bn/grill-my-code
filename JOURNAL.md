@@ -252,3 +252,27 @@ The FormCard answer flow and result card shipped, then the two question/answer c
 ### Nebius incomplete responses
 
 A live repo URL on `conversation-sparring` failed with "Nebius Responses did not complete (status=incomplete)". The reasoning model was spending the 4,096-token output budget before writing its JSON. `NEBIUS_OUTPUT_TOKENS` is now 8,192 for both Responses and chat calls, and the error now includes `incomplete_details.reason` when present. Two live runs after the change completed in 3.951s and 5.666s (3,554 reasoning tokens on the second). 99 tests pass; agent restarted.
+
+## December 19–20: Railway hosting, user counter and fixes
+
+### Hosted on Railway
+
+The web app (https://ui-production-116b5bb2.up.railway.app) and the `@grillmycode` agent now run on Railway as three services: `ui`, `api` and `agent`. They are deployed by upload with `railway up`, so a push to GitHub does not redeploy them. The API takes a configurable listen address and caps paid requests (10 interviews and 5 sandbox runs per visitor per hour; 100 and 25 per day for the site). `GITHUB_TOKEN` is used when set. The hosted agent defaults to Nebius. Model keys were removed from the `ui` service.
+
+Checked on the hosted web API: five questions on both Nebius and Fireworks, and a Luxor run of the sample repository (163 tests passed, exit 0, 6.87s).
+
+### Fetch.ai user counter
+
+Added the Merry Shipmas helper `fetch_users_ping.py`; the agent calls it for each non-empty chat message, sending only a keyed hash of the sender. It does nothing until `MS_INGEST_KEY` is set on the `agent` service, which is still pending.
+
+### Nebius overload
+
+Two of five timed Nebius runs returned HTTP 529. The app now retries up to twice while it can still answer inside the agent's 18-second limit, with no fallback to another provider. Successful runs took 4.6 to 10.3 seconds. The retry is covered by simulated tests only.
+
+### Coach sandbox regression
+
+The hosting changes added an import to `server.py` that the coach's Luxor upload did not include, so `sandbox` in a coach session failed with `ModuleNotFoundError`. The upload now includes every imported module and a test runs the check from those files alone. The same check passed in a real Luxor VM; a retest in ASI:One chat is still pending. 130 tests pass.
+
+### Still open
+
+Add the ingest key, time one ASI:One request, retest `sandbox` in chat, make and log the v5 change, record the demo video and submit (Shipmas: Sunday December 20, 23:59 PT).
