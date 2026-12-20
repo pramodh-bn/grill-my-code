@@ -4,7 +4,7 @@ import json
 
 from fetch_interview import (
     CardReply, InterviewStore, START_HINT, interview_request_from_message,
-    parse_numbered_answers, strip_mentions,
+    card_selection_text, parse_numbered_answers, strip_mentions,
 )
 from grill import GateError
 
@@ -129,30 +129,56 @@ class FetchInterviewTests(unittest.TestCase):
         self.assertIn('TIMEOUT = 30', reply)
         self.assertNotIn('http', reply)
 
-    def test_card_reply_builds_custom_card_with_questions_and_buttons(self):
+    def test_card_reply_builds_a_form_with_question_labels_and_submission(self):
         store = InterviewStore(run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES), cards=True)
         reply = store.handle('sender-a', f'Interview {URL}')
         self.assertIsInstance(reply, CardReply)
-        self.assertEqual(reply.text, 'Fill the answer boxes, tap a button, or reply with numbered answers.')
+        self.assertIn('Answer in the form', reply.text)
         self.assertEqual(len(reply.cards), 1)
         card = reply.cards[0]
-        self.assertEqual(card['card_kind'], 'custom')
+        self.assertEqual(card['card_kind'], 'form')
         self.assertEqual(card['card_protocol_version'], '1')
         self.assertEqual(card['requires_card_interaction'], 'true')
         payload = json.loads(card['card_payload'])
-        root = payload['root']
-        self.assertEqual(root['type'], 'section')
-        self.assertIn('5 questions on example/repo', root['title'])
-        values = [child.get('value', '') for child in root['children']]
-        self.assertIn('1. Question 1?', values)
-        self.assertIn('config.py:1', values)
-        inputs = [child['name'] for child in root['children'] if child['type'] == 'input']
-        self.assertEqual(inputs, ['q1', 'q2', 'q3', 'q4', 'q5'])
-        actions = [child['action']['selection']['action']
-                   for child in root['children'] if child['type'] == 'button']
-        self.assertEqual(actions, ['grade'])
-        hint = [child['value'] for child in root['children'] if child['type'] == 'text'][-1]
-        self.assertIn('links', hint)
+        self.assertIn('5 questions on example/repo', payload['title'])
+        self.assertIn('1. Question 1?', payload['fields'][0]['label'])
+        self.assertIn('config.py:1', payload['fields'][0]['label'])
+        self.assertEqual([field['name'] for field in payload['fields']], ['q1', 'q2', 'q3', 'q4', 'q5'])
+        self.assertEqual(payload['submit_cta']['selection'], {'action': 'grade'})
+        self.assertNotIn('value', payload['fields'][0])
+
+    def test_grade_without_fields_reissues_form_and_keeps_same_interview(self):
+        calls = []
+        store = InterviewStore(
+            run_fn=lambda *args: (calls.append(args) or (RESULT, SOURCES)), cards=True,
+        )
+        store.handle('sender-a', URL)
+        reply = store.handle('sender-a', 'grade')
+        self.assertIsInstance(reply, CardReply)
+        self.assertIn('nothing was graded', reply.text)
+        self.assertEqual(reply.cards[0]['card_kind'], 'form')
+        self.assertTrue(store.has_session('sender-a'))
+        self.assertEqual(len(calls), 1)
+
+    def test_form_values_are_normalized_and_graded_after_pinned_recheck(self):
+        store = InterviewStore(
+            run_fn=lambda *args: (RESULT, SOURCES),
+            fetch_fn=lambda owner, repo, pinned_commit=None, **kwargs: (pinned_commit, SOURCES, False),
+            cards=True,
+        )
+        store.handle('sender-a', URL)
+        selection = dict(action='grade', q1='30', q2='3', q3='2', q4='10', q5='25')
+        reply = store.handle('sender-a', card_selection_text(selection))
+        self.assertIn('Score: 5/5', json.loads(reply.cards[0]['card_payload'])['root']['title'])
+
+    def test_explicit_blank_fields_stay_unanswered_and_bare_grade_stays_grade(self):
+        selection = {'action': 'grade', **{f'q{i}': '' for i in range(1, 6)}}
+        parsed = parse_numbered_answers(card_selection_text(selection), 5)
+        self.assertEqual(set(parsed), {1, 2, 3, 4, 5})
+        self.assertTrue(all(answer == 'I do not know' for answer in parsed.values()))
+        self.assertEqual(card_selection_text({'action': 'grade'}), 'grade')
+        self.assertEqual(card_selection_text({'action': 'grade'}, '1) 30 seconds'), '1) 30 seconds')
+        self.assertEqual(card_selection_text({'action': 'coach'}), 'coach')
 
     def test_grading_with_cards_returns_result_card(self):
         store = InterviewStore(run_fn=lambda url, lens='general', provider=None: (RESULT, SOURCES),

@@ -17,7 +17,7 @@ from uagents_core.contrib.protocols.chat import (
 from uagents_core.contrib.protocols.chat.cards import extract_card_response
 
 from agent_router import AgentRouter
-from fetch_interview import CardReply
+from fetch_interview import CardReply, card_selection_text
 from fetch_users_ping import track_shipmas_user
 
 AGENT_SLA_SECONDS = 18
@@ -44,6 +44,9 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
             if response is not None:
                 ctx.logger.info("card response: selection=%r text=%r cancelled=%r",
                                 response.selection, response.text, response.cancelled)
+            if response and response.text:
+                # Clients may put the typed response beside the selection.
+                text = response.text
             if response and response.selection:
                 selection = dict(response.selection)
                 break
@@ -55,15 +58,7 @@ async def on_chat(ctx: Context, sender: str, message: ChatMessage):
         except ValueError:
             pass
     if selection:
-        answers = []
-        for index in range(1, 6):
-            value = selection.get(f"q{index}")
-            if value is not None and str(value).strip():
-                answers.append(f"{index}) {str(value).strip()}")
-        if answers:
-            text = "\n".join(answers)
-        elif isinstance(selection.get("action"), str):
-            text = selection["action"]
+        text = card_selection_text(selection, text)
     ctx.logger.info("chat message received: %r", text[:160])
     if not text.strip():
         reply = "Send one public GitHub repository URL to get five source-verified interview questions."

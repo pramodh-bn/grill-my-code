@@ -99,26 +99,36 @@ def _card_metadata(kind: str, payload: dict, card_id: str) -> dict:
 
 
 def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
-    """Build MetadataContent metadata for a custom card with the five questions and action buttons."""
-    children: list[dict] = []
+    """Use the protocol's form submission contract to collect answer values."""
+    fields: list[dict] = []
     for index, item in enumerate(items, start=1):
-        children.append({"type": "text", "value": f"{index}. {item['question']}", "style": "body"})
-        children.append({"type": "text", "value": f"{item['path']}:{item['line']}", "style": "muted"})
-        children.append({
-            "type": "input", "name": f"q{index}", "kind": "text", "label": "Your answer",
-            "required": False, "placeholder": "Type your answer",
+        reflection = " (reflection, not scored)" if item.get("kind") == "reflection" else ""
+        fields.append({
+            "name": f"q{index}", "kind": "text",
+            "label": f"{index}. {item['question']}{reflection}\n{item['path']}:{item['line']}",
+            "required": False, "placeholder": "Your answer, or leave blank if unsure",
         })
-    children.append({"type": "divider"})
-    children.append({
-        "type": "button", "label": "Grade answers", "primary": True,
-        "action": {"selection": {"action": "grade"}},
-    })
-    children.append({
-        "type": "text", "style": "muted",
-        "value": "Or reply with numbered answers like \"1) 30 seconds 2) ...\". In chat, type code, links, sandbox, or proof.",
-    })
-    payload = {"root": {"type": "section", "title": f"5 questions on {scope}", "children": children}}
-    return _card_metadata("custom", payload, card_id)
+    payload = {
+        "title": f"5 questions on {scope}", "fields": fields,
+        "submit_cta": {"label": "Grade answers", "primary": True, "selection": {"action": "grade"}},
+    }
+    return _card_metadata("form", payload, card_id)
+
+
+def card_selection_text(selection: dict, fallback: str = "") -> str:
+    """Normalize submitted fields; a bare Grade action must never invent answers."""
+    answers = []
+    for index in range(1, 6):
+        if f"q{index}" in selection:
+            value = str(selection[f"q{index}"] or "").strip()
+            # Explicitly blank form answers remain unanswered; keep every marker parseable.
+            answers.append(f"{index}) {value or 'I do not know'}")
+    if answers:
+        return "\n".join(answers)
+    if parse_numbered_answers(fallback, 5):
+        return fallback
+    action = selection.get("action")
+    return action if isinstance(action, str) else fallback
 
 
 def result_card(scope: str, rows: list[dict], card_id: str) -> dict:
@@ -286,7 +296,8 @@ class InterviewStore:
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         if self._cards:
             card = questions_card(scope, result["questions"], str(uuid4()))
-            text = "Fill the answer boxes, tap a button, or reply with numbered answers."
+            text = ('Answer in the form and press Grade answers. You can also reply "1) ... 2) ...". '
+                    'Type code, links, sandbox, or proof for more detail.')
             return CardReply(text=text, cards=[card])
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 
@@ -328,6 +339,17 @@ class InterviewStore:
     def _grade(self, sender: str, session: Session, message: str) -> str:
         numbered = parse_numbered_answers(message, len(session.questions))
         if not numbered:
+            if self._cards and message.lower().strip(" .!") == "grade":
+                # A custom button can arrive as plain text with no field values.
+                # Issue a fresh, usable form without refetching or spending model tokens.
+                scope = f"{session.owner}/{session.repo}" + (f"/{session.prefix}" if session.prefix else "")
+                items = [{"question": q.text, "path": q.fact.path, "line": q.fact.line, "kind": q.kind}
+                         for q in session.questions]
+                return CardReply(
+                    text=("No answer fields reached the agent, so nothing was graded. "
+                          "Try this fresh form, or reply with numbered answers."),
+                    cards=[questions_card(scope, items, str(uuid4()))],
+                )
             return ("Fill the answer boxes in the card and press Grade answers, "
                     "or reply with numbered answers like \"1) 30 seconds 2) ...\".")
         answers = {session.questions[number - 1].fact.id: text for number, text in numbered.items()}
