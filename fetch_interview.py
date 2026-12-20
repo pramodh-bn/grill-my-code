@@ -105,8 +105,8 @@ def questions_card(scope: str, items: list[dict], card_id: str) -> dict:
         reflection = " (reflection, not scored)" if item.get("kind") == "reflection" else ""
         fields.append({
             "name": f"q{index}", "kind": "text",
-            "label": f"{index}. {item['question']}{reflection}\n{item['path']}:{item['line']}",
-            "required": False, "placeholder": "Your answer, or leave blank if unsure",
+            "label": f"{index}. {item['question']}{reflection}",
+            "required": False, "placeholder": f"Evidence: {item['path']}:{item['line']}",
         })
     payload = {
         "title": f"5 questions on {scope}", "fields": fields,
@@ -296,8 +296,7 @@ class InterviewStore:
         footer = "Reply like \"1) 30 seconds 2) ...\". Send \"links\" for clickable sources. Commands: links · sandbox · proof."
         if self._cards:
             card = questions_card(scope, result["questions"], str(uuid4()))
-            text = ('Answer in the form and press Grade answers. You can also reply "1) ... 2) ...". '
-                    'Type code, links, sandbox, or proof for more detail.')
+            text = 'Answer below or reply "1) ... 2) ...". Commands: code · links · sandbox · proof.'
             return CardReply(text=text, cards=[card])
         return "\n\n".join(lines[:1]) + "\n\n" + "\n".join(lines[1:]) + "\n\n" + footer
 
