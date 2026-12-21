@@ -6,6 +6,7 @@
 ## Submission links
 
 - Live ASI:One agent: https://asi1.ai/ai/grillmycode (`@grillmycode`)
+- Fetch.ai demo video: https://youtu.be/wYMSEqwT1hI
 - Web app: https://ui-production-116b5bb2.up.railway.app
 - Agentverse address: `agent1q2trel9sp570t26zhmc99u467qksvwg5ruhkx8fndgms66as3erxg48tusp`
 - Try this prompt: `shipmas https://github.com/pramodh-bn/conversation-sparring`
@@ -22,6 +23,7 @@ The measured Gate 1 result is five verified questions in 0.994 seconds from the 
 
 - Web app (hosted on Railway, no login): https://ui-production-116b5bb2.up.railway.app
 - Chat agent: https://asi1.ai/ai/grillmycode (`@grillmycode` in ASI:One, also hosted on Railway)
+- Fetch.ai demo video: https://youtu.be/wYMSEqwT1hI
 
 ### Switching providers
 
